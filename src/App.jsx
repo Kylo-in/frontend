@@ -8,6 +8,12 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import PublicRoute from "./routes/PublicRoute";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
+// === Chatbot Creation Flow ===
+import CreateChatbotLayout from "./components/layouts/CreateChatbotLayout";
+import Step1Website from "./pages/dashboard/create-chatbot/Step1Website";
+import Step2Documents from "./pages/dashboard/create-chatbot/Step2Documents";
+import Step3Customize from "./pages/dashboard/create-chatbot/Step3Customize";
+
 function CatchAllRedirect() {
   const { user, loading } = useAuth();
 
@@ -19,8 +25,6 @@ function CatchAllRedirect() {
     );
   }
 
-  // If user is logged in → go to dashboard
-  // Else → go to login
   return <Navigate to={user ? "/chatbots" : "/login"} replace />;
 }
 
@@ -29,7 +33,7 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Public (Auth) Routes */}
+          {/* === Public (Auth) Routes === */}
           <Route element={<PublicRoute />}>
             <Route element={<AuthLayout />}>
               <Route path="/login" element={<Login />} />
@@ -38,14 +42,25 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* Protected (Dashboard) Routes */}
+          {/* === Protected (Dashboard) Routes === */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/chatbots" element={<DashboardLayout />}>
-              <Route index element={<Chatbots />} />
+            {/* === Dashboard Layout (with Sidebar & Navbar) === */}
+            <Route path="/" element={<DashboardLayout />}>
+              {/* Dashboard main pages */}
+              <Route path="chatbots" element={<Chatbots />} />
+
+              {/* === Create Chatbot Flow inside Dashboard Layout === */}
+              <Route path="create-chatbot" element={<CreateChatbotLayout />}>
+                <Route path="website" element={<Step1Website />} />
+                <Route path="upload" element={<Step2Documents />} />
+                <Route path="customize" element={<Step3Customize />} />
+                {/* Default redirect to Step 1 */}
+                <Route index element={<Navigate to="website" replace />} />
+              </Route>
             </Route>
           </Route>
 
-          {/* Catch-All Redirect */}
+          {/* === Catch-All Redirect === */}
           <Route path="*" element={<CatchAllRedirect />} />
         </Routes>
       </Router>

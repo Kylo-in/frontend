@@ -1,7 +1,19 @@
-import React from "react";
-import { Plus, BarChart3, ExternalLink, Play, TrendingUp, TrendingDown } from "lucide-react";
+import React, { useState } from "react";
+import { Plus, BarChart3, ExternalLink, Play, TrendingUp, TrendingDown, Zap, Crown, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export default function Chatbots() {
+  const navigate = useNavigate();
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
+  // User plan configuration
+  const userPlan = {
+    name: "Free",
+    chatbotsUsed: 4,
+    chatbotsLimit: 5,
+    features: ["Basic analytics", "1,000 messages/month", "Email support"]
+  };
+
   const chatbots = [
     { 
       id: 1, 
@@ -37,9 +49,36 @@ export default function Chatbots() {
     },
   ];
 
+  const plans = [
+    {
+      name: "Pro",
+      price: "$29",
+      period: "/month",
+      chatbots: "20 chatbots",
+      messages: "50,000 messages/month",
+      features: ["Advanced analytics", "Priority support", "Custom branding", "API access"],
+      popular: true
+    },
+    {
+      name: "Enterprise",
+      price: "$99",
+      period: "/month",
+      chatbots: "Unlimited chatbots",
+      messages: "Unlimited messages",
+      features: ["Everything in Pro", "Dedicated support", "SLA guarantee", "White-label options"],
+      popular: false
+    }
+  ];
+
+  const chatbotsRemaining = userPlan.chatbotsLimit - userPlan.chatbotsUsed;
+  const canCreateChatbot = chatbotsRemaining > 0;
+
   const handleCreateChatbot = () => {
-    console.log("Navigate to create chatbot page");
-    // In your actual app: navigate("/dashboard/create-chatbot")
+    if (!canCreateChatbot) {
+      setShowUpgradeModal(true);
+    } else {
+      navigate("/create-chatbot");
+    }
   };
 
   return (
@@ -59,22 +98,108 @@ export default function Chatbots() {
         </div>
       </div>
 
+      {/* === Plan Usage Banner === */}
+      <div className={`mb-6 rounded-2xl p-4 border-2 ${
+        chatbotsRemaining === 0 
+          ? "bg-gradient-to-r from-red-50 to-orange-50 border-red-200" 
+          : chatbotsRemaining <= 1
+          ? "bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200"
+          : "bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-200"
+      }`}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+              chatbotsRemaining === 0 ? "bg-red-100" : "bg-indigo-100"
+            }`}>
+              <Crown className={`w-5 h-5 ${chatbotsRemaining === 0 ? "text-red-600" : "text-indigo-600"}`} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-gray-900">
+                {userPlan.name} Plan • {chatbotsRemaining} chatbot{chatbotsRemaining !== 1 ? 's' : ''} remaining
+              </p>
+              <p className="text-xs text-gray-600 mt-0.5">
+                {userPlan.chatbotsUsed} of {userPlan.chatbotsLimit} chatbots used
+              </p>
+            </div>
+          </div>
+          
+          {/* Progress Bar */}
+          <div className="hidden sm:flex items-center gap-4">
+            <div className="w-48 h-2 bg-white rounded-full overflow-hidden">
+              <div 
+                className={`h-full transition-all duration-500 ${
+                  chatbotsRemaining === 0 
+                    ? "bg-gradient-to-r from-red-500 to-orange-500" 
+                    : "bg-gradient-to-r from-indigo-500 to-blue-500"
+                }`}
+                style={{ width: `${(userPlan.chatbotsUsed / userPlan.chatbotsLimit) * 100}%` }}
+              />
+            </div>
+            <button 
+              onClick={() => setShowUpgradeModal(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-medium rounded-lg hover:from-indigo-700 hover:to-blue-700 transition-all shadow-md hover:shadow-lg"
+            >
+              <Zap className="w-4 h-4" />
+              Upgrade
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Progress & Button */}
+        <div className="sm:hidden mt-3 space-y-3">
+          <div className="w-full h-2 bg-white rounded-full overflow-hidden">
+            <div 
+              className={`h-full transition-all duration-500 ${
+                chatbotsRemaining === 0 
+                  ? "bg-gradient-to-r from-red-500 to-orange-500" 
+                  : "bg-gradient-to-r from-indigo-500 to-blue-500"
+              }`}
+              style={{ width: `${(userPlan.chatbotsUsed / userPlan.chatbotsLimit) * 100}%` }}
+            />
+          </div>
+          <button 
+            onClick={() => setShowUpgradeModal(true)}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-medium rounded-lg hover:from-indigo-700 hover:to-blue-700 transition-all"
+          >
+            <Zap className="w-4 h-4" />
+            Upgrade Plan
+          </button>
+        </div>
+      </div>
+
       {/* === Chatbot Cards Grid === */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10">
         {/* === Add Chatbot Card === */}
         <div
           onClick={handleCreateChatbot}
-          className="cursor-pointer flex flex-col items-center justify-center border-2 border-dashed border-indigo-300 hover:border-indigo-500 rounded-2xl h-[280px] bg-gradient-to-br from-indigo-50/50 to-white hover:from-indigo-50 hover:to-white transition-all duration-300 group"
+          className={`cursor-pointer flex flex-col items-center justify-center border-2 border-dashed rounded-2xl h-[280px] transition-all duration-300 group ${
+            canCreateChatbot
+              ? "border-indigo-300 hover:border-indigo-500 bg-gradient-to-br from-indigo-50/50 to-white hover:from-indigo-50 hover:to-white"
+              : "border-gray-300 bg-gray-50 opacity-60 cursor-not-allowed"
+          }`}
         >
           <div className="flex flex-col items-center justify-center space-y-3">
-            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 group-hover:from-indigo-600 group-hover:to-indigo-700 flex items-center justify-center transition-all duration-300 shadow-lg shadow-indigo-500/30 group-hover:shadow-xl group-hover:shadow-indigo-500/40 group-hover:scale-110">
+            <div className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg ${
+              canCreateChatbot
+                ? "bg-gradient-to-br from-indigo-500 to-indigo-600 group-hover:from-indigo-600 group-hover:to-indigo-700 shadow-indigo-500/30 group-hover:shadow-xl group-hover:shadow-indigo-500/40 group-hover:scale-110"
+                : "bg-gray-400 shadow-gray-400/20"
+            }`}>
               <Plus className="w-7 h-7 text-white" />
             </div>
-            <div className="text-center">
-              <p className="text-sm font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors duration-300">
-                Create New Chatbot
+            <div className="text-center px-4">
+              <p className={`text-sm font-semibold transition-colors duration-300 ${
+                canCreateChatbot
+                  ? "text-gray-900 group-hover:text-indigo-600"
+                  : "text-gray-500"
+              }`}>
+                {canCreateChatbot ? "Create New Chatbot" : "Upgrade to Create More"}
               </p>
-              <p className="text-xs text-gray-500 mt-1">Build your AI assistant</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {canCreateChatbot 
+                  ? `${chatbotsRemaining} slot${chatbotsRemaining !== 1 ? 's' : ''} available` 
+                  : "Limit reached"
+                }
+              </p>
             </div>
           </div>
         </div>
@@ -208,6 +333,90 @@ export default function Chatbots() {
           </div>
         </div>
       </div>
+
+      {/* === Upgrade Modal === */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-white border-b border-gray-100 p-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-semibold text-gray-900">Upgrade Your Plan</h2>
+                <p className="text-sm text-gray-600 mt-1">Unlock more chatbots and premium features</p>
+              </div>
+              <button 
+                onClick={() => setShowUpgradeModal(false)}
+                className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors"
+              >
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+
+            {/* Plans Grid */}
+            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+              {plans.map((plan) => (
+                <div
+                  key={plan.name}
+                  className={`relative rounded-2xl p-6 border-2 transition-all ${
+                    plan.popular
+                      ? "border-indigo-500 bg-gradient-to-br from-indigo-50 to-white shadow-lg"
+                      : "border-gray-200 bg-white hover:border-gray-300"
+                  }`}
+                >
+                  {plan.popular && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                      <span className="bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg">
+                        Most Popular
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="text-center mb-6">
+                    <h3 className="text-xl font-bold text-gray-900 mb-2">{plan.name}</h3>
+                    <div className="flex items-baseline justify-center gap-1">
+                      <span className="text-4xl font-bold text-gray-900">{plan.price}</span>
+                      <span className="text-gray-500">{plan.period}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 mb-6">
+                    <div className="flex items-center gap-2 text-sm">
+                      <div className="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                        <span className="text-green-600 text-xs">✓</span>
+                      </div>
+                      <span className="font-semibold text-gray-900">{plan.chatbots}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      <div className="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                        <span className="text-green-600 text-xs">✓</span>
+                      </div>
+                      <span className="text-gray-700">{plan.messages}</span>
+                    </div>
+                    {plan.features.map((feature, idx) => (
+                      <div key={idx} className="flex items-center gap-2 text-sm">
+                        <div className="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                          <span className="text-green-600 text-xs">✓</span>
+                        </div>
+                        <span className="text-gray-700">{feature}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    className={`w-full py-3 rounded-lg font-semibold transition-all ${
+                      plan.popular
+                        ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white hover:from-indigo-700 hover:to-blue-700 shadow-lg hover:shadow-xl"
+                        : "bg-gray-900 text-white hover:bg-gray-800"
+                    }`}
+                  >
+                    Upgrade to {plan.name}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
