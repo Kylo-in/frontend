@@ -1,0 +1,56 @@
+
+eslint.config.js
+folderstructure
+index.html
+package.json
+postcss.config.js
+README.md
+tailwind.config.js
+vite.config.js
+public/
+src/
+	App.css
+	App.jsx
+	index.css
+	main.jsx
+	api/
+		analyticsAPI.js
+		authAPI.js
+		axiosClient.js
+		chatbotAPI.js
+		websiteAPI.js
+	assets/
+	components/
+		charts/
+		forms/
+		layouts/
+			AuthLayout.jsx
+			DashboardLayout.jsx
+			DashboardNavbar.jsx
+			DashboardSidebar.jsx
+		pages/
+			auth/
+			dashboard/
+				billing/
+				chatbot/
+				profile/
+		ui/
+	context/
+		AuthContext.jsx
+	hooks/
+	pages/
+		auth/
+			ForgotPassword.jsx
+			Login.jsx
+			Signup.jsx
+			VerifyEmail.jsx
+		dashboard/
+			index.jsx
+			billing/
+			chatbot/
+			profile/
+	routes/
+	services/
+		dateService.js
+		storageService.js
+		tokenService.js
