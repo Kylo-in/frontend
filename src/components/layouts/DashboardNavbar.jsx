@@ -12,11 +12,15 @@ import {
   Monitor,
 } from "lucide-react";
 import logo from "../../assets/kylo-logo.png";
+import { useAuth } from "../../context/AuthContext";
 
 export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [theme, setTheme] = useState("light");
   const dropdownRef = useRef(null);
+
+  // ✅ Auth Context
+  const { user, logout } = useAuth();
 
   // === Close dropdown when clicking outside ===
   useEffect(() => {
@@ -29,12 +33,24 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // === Helper to get initials (from name or email)
+  const getInitial = () => {
+    if (!user) return "U";
+    if (user.full_name) return user.full_name.charAt(0).toUpperCase();
+    if (user.email) return user.email.charAt(0).toUpperCase();
+    return "U";
+  };
+
+  // === Get readable name/email from decoded token or backend fields
+  const userName = user?.full_name || user?.name || "User";
+  const userEmail = user?.email || "user@example.com";
+
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-white">
       <div className="flex items-center justify-between px-4 sm:px-6 h-[60px]">
         {/* === Left Section === */}
         <div className="flex items-center gap-3">
-          {/* === Mobile Sidebar Toggle (Animated) === */}
+          {/* === Mobile Sidebar Toggle === */}
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -44,7 +60,6 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
             className="relative md:hidden p-1.5 transition-transform duration-500 transform-gpu z-[100]"
             aria-label={sidebarOpen ? "Close menu" : "Open menu"}
           >
-            {/* Hamburger Icon */}
             <div
               className={`transition-all duration-500 ease-in-out absolute ${
                 sidebarOpen
@@ -55,7 +70,6 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
               <Menu className="w-5 h-5 text-gray-700" />
             </div>
 
-            {/* Close Icon */}
             <div
               className={`transition-all duration-500 ease-in-out ${
                 sidebarOpen
@@ -77,11 +91,7 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
 
         {/* === Center Section (only on mobile) === */}
         <div className="absolute left-1/2 transform -translate-x-1/2 md:hidden">
-          <img
-            src={logo}
-            alt="Kylo Logo"
-            className="h-7 w-auto object-contain"
-          />
+          <img src={logo} alt="Kylo Logo" className="h-7 w-auto object-contain" />
         </div>
 
         {/* === Right Section === */}
@@ -90,18 +100,18 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex items-center gap-3 hover:opacity-80 transition"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-sm font-medium">
-              W
+            {/* ✅ Dynamic Avatar */}
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-sm font-medium uppercase">
+              {getInitial()}
             </div>
           </button>
 
           {dropdownOpen && (
             <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-100 py-2 z-50">
+              {/* ✅ User Info */}
               <div className="px-4 py-3 border-b border-gray-100">
-                <p className="text-sm font-semibold text-gray-900">
-                  William Inman
-                </p>
-                <p className="text-sm text-gray-500">user@example.com</p>
+                <p className="text-sm font-semibold text-gray-900">{userName}</p>
+                <p className="text-sm text-gray-500 truncate">{userEmail}</p>
               </div>
 
               {/* === Theme Switcher === */}
@@ -142,9 +152,12 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
                 ))}
               </div>
 
-              {/* === Logout === */}
+              {/* ✅ Logout */}
               <div className="border-t border-gray-100 pt-1">
-                <button className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition">
+                <button
+                  onClick={logout}
+                  className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition"
+                >
                   <LogOut className="w-4 h-4" /> Log out
                 </button>
               </div>

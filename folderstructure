@@ -1,56 +1,65 @@
 
-eslint.config.js
-folderstructure
-index.html
-package.json
-postcss.config.js
-README.md
-tailwind.config.js
-vite.config.js
-public/
-src/
-	App.css
-	App.jsx
-	index.css
-	main.jsx
-	api/
-		analyticsAPI.js
-		authAPI.js
-		axiosClient.js
-		chatbotAPI.js
-		websiteAPI.js
-	assets/
-	components/
-		charts/
-		forms/
-		layouts/
-			AuthLayout.jsx
-			DashboardLayout.jsx
-			DashboardNavbar.jsx
-			DashboardSidebar.jsx
-		pages/
-			auth/
-			dashboard/
-				billing/
-				chatbot/
-				profile/
-		ui/
-	context/
-		AuthContext.jsx
-	hooks/
-	pages/
-		auth/
-			ForgotPassword.jsx
-			Login.jsx
-			Signup.jsx
-			VerifyEmail.jsx
-		dashboard/
-			index.jsx
-			billing/
-			chatbot/
-			profile/
-	routes/
-	services/
-		dateService.js
-		storageService.js
-		tokenService.js
+| __ .git/
+| __ .gitignore
+| __ eslint.config.js
+| __ folderstructure
+| __ index.html
+| __ node_modules/
+| __ package-lock.json
+| __ package.json
+| __ postcss.config.js
+| __ public/
+| __ README.md
+| __ src/
+    | __ App.css
+    | __ App.jsx
+    | __ index.css
+    | __ main.jsx
+    | __ api/
+        | __ analyticsAPI.js
+        | __ authAPI.js
+        | __ axiosClient.js
+        | __ chatbotAPI.js
+        | __ websiteAPI.js
+    | __ assets/
+    | __ components/
+        | __ charts/ (empty)
+        | __ forms/ (empty)
+        | __ layouts/
+            | __ AuthLayout.jsx
+            | __ CreateChatbotLayout.jsx
+            | __ DashboardLayout.jsx
+            | __ DashboardNavbar.jsx
+            | __ DashboardSidebar.jsx
+        | __ pages/
+            | __ auth/
+            | __ dashboard/
+                | __ billing/
+                | __ chatbot/
+                | __ profile/
+        | __ ui/
+    | __ context/
+        | __ AuthContext.jsx
+    | __ hooks/ (empty)
+    | __ pages/
+        | __ auth/
+            | __ ForgotPassword.jsx
+            | __ Login.jsx
+            | __ Signup.jsx
+            | __ VerifyEmail.jsx
+        | __ dashboard/
+            | __ index.jsx
+            | __ billing/ (empty)
+            | __ chatbot/ (empty)
+            | __ create-chatbot/
+                | __ Step1Website.jsx
+                | __ Step2Documents.jsx
+                | __ Step3Customize.jsx
+            | __ profile/ (empty)
+    | __ routes/
+        | __ ProtectedRoute.jsx
+        | __ PublicRoute.jsx
+    | __ services/
+        | __ dateService.js
+        | __ storageService.js
+        | __ tokenService.js
