@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "./components/layouts/DashboardLayout";
 import Chatbots from "./pages/dashboard/index";
+import Profile from "./pages/dashboard/profile/Profile";
 import Login from "./pages/auth/Login";
 import Signup from "./pages/auth/Signup";
 import AuthLayout from "./components/layouts/AuthLayout";
@@ -57,6 +58,8 @@ export default function App() {
                 {/* Default redirect to Step 1 */}
                 <Route index element={<Navigate to="website" replace />} />
               </Route>
+              {/* Profile main pages */}
+              <Route path="profile" element={<Profile />} />
             </Route>
           </Route>
 

@@ -13,12 +13,13 @@ import {
 } from "lucide-react";
 import logo from "../../assets/kylo-logo.png";
 import { useAuth } from "../../context/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [theme, setTheme] = useState("light");
   const dropdownRef = useRef(null);
-
+  const navigate = useNavigate();
   // ✅ Auth Context
   const { user, logout } = useAuth();
 
@@ -138,14 +139,18 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
               {/* === Dropdown Links === */}
               <div className="py-1">
                 {[
-                  { Icon: User, label: "Your profile" },
+                  { Icon: User, label: "Your profile", path: "/profile" },
                   { Icon: Flag, label: "Feature flags" },
                   { Icon: FileText, label: "Terms & policies" },
                   { Icon: HelpCircle, label: "Help" },
-                ].map(({ Icon, label }) => (
+                ].map(({ Icon, label, path }) => (
                   <button
                     key={label}
                     className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      if (path) navigate(path);
+                    }}
                   >
                     <Icon className="w-4 h-4" /> {label}
                   </button>

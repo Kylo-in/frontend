@@ -104,13 +104,11 @@ export default function Login() {
       const res = await kyloAPI.post("/auth/google/login/", { id_token });
       if (res.data?.tokens) {
         await login(res.data.tokens);
-        
-        // Check if this is a new user
+
         const isNewUser = res.data.user?.is_new;
         setSuccess(true);
-        
+
         setTimeout(() => {
-          // Redirect new users to onboarding, existing users to dashboard
           window.location.href = isNewUser ? "/onboarding" : "/chatbots";
         }, 1200);
       }
@@ -133,36 +131,29 @@ export default function Login() {
   // -------------------------
   return (
     <>
-      <div className="relative w-full max-w-md mx-auto">
-        <div className="bg-white/90 backdrop-blur-xl border border-gray-200/50 rounded-2xl shadow-2xl p-6 sm:p-8">
+      <div className="relative w-full max-w-sm mx-auto"> {/* 🔹 smaller card */}
+        <div className="bg-white/90 backdrop-blur-xl border border-gray-200/50 rounded-xl shadow-xl p-5 sm:p-6"> {/* 🔹 reduced padding & shadow */}
           {/* Header */}
-          <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-gray-900 mb-1">
-              Welcome Back
-            </h1>
-            <p className="text-gray-600 text-sm">
+          <div className="text-center mb-5">
+            <h1 className="text-xl font-bold text-gray-900 mb-1">Welcome Back</h1> {/* 🔹 smaller font */}
+            <p className="text-gray-600 text-xs sm:text-sm">
               Sign in to continue to your dashboard
             </p>
           </div>
 
           {/* API Error */}
           {errors.api && (
-            <div className="mb-5 p-3 bg-red-50 border border-red-200 rounded-lg flex gap-2">
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex gap-2">
               <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-red-700 leading-relaxed">
-                {errors.api}
-              </p>
+              <p className="text-xs text-red-700 leading-relaxed">{errors.api}</p>
             </div>
           )}
 
           {/* Email/Password Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3">
             {/* Email */}
             <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-gray-700 mb-1.5"
-              >
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
                 Email Address
               </label>
               <div
@@ -181,25 +172,21 @@ export default function Login() {
                   onChange={handleChange}
                   onBlur={() => handleBlur("email")}
                   placeholder="you@example.com"
-                  className="flex-grow px-3 py-2.5 text-sm bg-transparent outline-none text-gray-800 placeholder-gray-400"
+                  className="flex-grow px-3 py-2 text-sm bg-transparent outline-none text-gray-800 placeholder-gray-400"
                   disabled={loading}
                 />
               </div>
               {errors.email && touched.email && (
-                <p className="text-red-600 text-xs mt-1.5 flex items-center gap-1 font-medium">
-                  <AlertCircle className="w-3 h-3 flex-shrink-0" />{" "}
-                  {errors.email}
+                <p className="text-red-600 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle className="w-3 h-3 flex-shrink-0" /> {errors.email}
                 </p>
               )}
             </div>
 
             {/* Password */}
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="password"
-                  className="block text-sm font-medium text-gray-700"
-                >
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                   Password
                 </label>
                 <a
@@ -225,7 +212,7 @@ export default function Login() {
                   onChange={handleChange}
                   onBlur={() => handleBlur("password")}
                   placeholder="Enter your password"
-                  className="flex-grow px-3 py-2.5 text-sm bg-transparent outline-none text-gray-800 placeholder-gray-400"
+                  className="flex-grow px-3 py-2 text-sm bg-transparent outline-none text-gray-800 placeholder-gray-400"
                   disabled={loading}
                 />
                 <button
@@ -234,17 +221,12 @@ export default function Login() {
                   className="mr-3 text-gray-400 hover:text-gray-600 focus:outline-none"
                   disabled={loading}
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {errors.password && touched.password && (
-                <p className="text-red-600 text-xs mt-1.5 flex items-center gap-1 font-medium">
-                  <AlertCircle className="w-3 h-3 flex-shrink-0" />{" "}
-                  {errors.password}
+                <p className="text-red-600 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle className="w-3 h-3 flex-shrink-0" /> {errors.password}
                 </p>
               )}
             </div>
@@ -253,7 +235,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-3.5 sm:py-4 rounded-xl shadow-lg hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-500/50 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all duration-200 mt-6 hover:scale-[1.02] active:scale-[0.98]"
+              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-3 rounded-lg shadow-md hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-blue-500/40 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all duration-200 mt-5 hover:scale-[1.02] active:scale-[0.98]"
             >
               {loading ? (
                 <>
@@ -270,7 +252,7 @@ export default function Login() {
           </form>
 
           {/* Divider */}
-          <div className="relative my-8">
+          <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-300" />
             </div>
@@ -282,20 +264,38 @@ export default function Login() {
           </div>
 
           {/* Google Sign-In */}
-          <div className="flex justify-center">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              useOneTap={false}
-              auto_select={false}
-              ux_mode="popup"
-              size="large"
-              shape="pill"
-            />
+          <div className="flex justify-center relative w-full">
+            {/* Google OAuth button */}
+            <div className="scale-125 sm:scale-110 md:scale-125 transform opacity-0">
+              {/* Hide default Google label via opacity */}
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                useOneTap={false}
+                auto_select={false}
+                ux_mode="popup"
+                size="large"
+                shape="pill"
+              />
+            </div>
+
+            {/* Custom overlay label */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="flex items-center justify-center gap-2 bg-white border border-gray-300 rounded-full px-6 py-2.5 shadow-sm hover:shadow-md transition-all duration-200">
+                <img
+                  src="https://www.svgrepo.com/show/475656/google-color.svg"
+                  alt="Google icon"
+                  className="w-5 h-5"
+                />
+                <span className="text-sm sm:text-base font-medium text-gray-700">
+                  Continue with Google
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Signup Link */}
-          <p className="text-center text-sm sm:text-base text-gray-600 mt-8">
+          <p className="text-center text-sm text-gray-600 mt-6">
             Don't have an account?{" "}
             <a
               href="/signup"
