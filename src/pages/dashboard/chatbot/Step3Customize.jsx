@@ -31,7 +31,7 @@ export default function Step3Customize() {
 
       <div className="flex justify-center gap-4">
         <button
-          onClick={() => navigate("/create-chatbot/upload")}
+          onClick={() => navigate("/chatbot/upload")}
           className="px-8 py-3 rounded-xl border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all"
         >
           Back

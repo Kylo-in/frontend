@@ -50,8 +50,7 @@
         | __ dashboard/
             | __ index.jsx
             | __ billing/ (empty)
-            | __ chatbot/ (empty)
-            | __ create-chatbot/
+            | __ chatbot/
                 | __ Step1Website.jsx
                 | __ Step2Documents.jsx
                 | __ Step3Customize.jsx

@@ -14,12 +14,8 @@ export default function DashboardLayout() {
 
   // ✅ Show welcome modal on first login
   useEffect(() => {
-    // Debug logging
-    console.log('🔍 User data:', user);
-    console.log('🔍 is_first_login:', user?.is_first_login);
     
     if (user?.is_first_login === true) {
-      console.log('✅ Showing welcome modal');
       setShowWelcome(true);
     }
   }, [user]);

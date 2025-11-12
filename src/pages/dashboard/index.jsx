@@ -1,93 +1,118 @@
-import React, { useState } from "react";
-import { Plus, BarChart3, ExternalLink, Play, TrendingUp, TrendingDown, Zap, Crown, X } from "lucide-react";
+// ==========================================================
+// File: src/pages/dashboard/index.jsx (UPDATED)
+// ==========================================================
+import React, { useState, useEffect } from "react";
+import {
+  Plus,
+  BarChart3,
+  Zap,
+  Crown,
+  X,
+  ExternalLink,
+  Play,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { fetchChatbots, createChatbot } from "../../api/chatbotAPI";
+import { useAuth } from "../../context/AuthContext";
 
 export default function Chatbots() {
   const navigate = useNavigate();
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const { user } = useAuth();
 
-  // User plan configuration
+  const [chatbots, setChatbots] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+
+  // ----------------------------
+  // 🧩 Fetch chatbots from backend
+  // ----------------------------
+  useEffect(() => {
+    const loadChatbots = async () => {
+      try {
+        const data = await fetchChatbots();
+        setChatbots(data);
+      } catch (err) {
+        console.error("❌ Failed to fetch chatbots:", err);
+        setError("Failed to load chatbots. Please try again later.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadChatbots();
+  }, []);
+
+  // ----------------------------
+  // 💎 Plan Logic (based on backend beta limit = 20)
+  // ----------------------------
   const userPlan = {
     name: "Free",
-    chatbotsUsed: 4,
-    chatbotsLimit: 5,
-    features: ["Basic analytics", "1,000 messages/month", "Email support"]
+    chatbotsUsed: chatbots.length,
+    chatbotsLimit: 20,
   };
-
-  const chatbots = [
-    { 
-      id: 1, 
-      name: "MomStylee Bot", 
-      domain: "momstylee.com", 
-      users: 342, 
-      growth: 12,
-      chartData: [25, 45, 65, 40, 55]
-    },
-    { 
-      id: 2, 
-      name: "StarEstate Bot", 
-      domain: "starestate.com", 
-      users: 129, 
-      growth: -3,
-      chartData: [60, 50, 40, 35, 30]
-    },
-    { 
-      id: 3, 
-      name: "TechSupport AI", 
-      domain: "techhelp.io", 
-      users: 567, 
-      growth: 18,
-      chartData: [30, 40, 55, 65, 75]
-    },
-    { 
-      id: 4, 
-      name: "FitnessPal Bot", 
-      domain: "fitnesspal.com", 
-      users: 234, 
-      growth: 8,
-      chartData: [35, 45, 40, 50, 60]
-    },
-  ];
-
-  const plans = [
-    {
-      name: "Pro",
-      price: "$29",
-      period: "/month",
-      chatbots: "20 chatbots",
-      messages: "50,000 messages/month",
-      features: ["Advanced analytics", "Priority support", "Custom branding", "API access"],
-      popular: true
-    },
-    {
-      name: "Enterprise",
-      price: "$99",
-      period: "/month",
-      chatbots: "Unlimited chatbots",
-      messages: "Unlimited messages",
-      features: ["Everything in Pro", "Dedicated support", "SLA guarantee", "White-label options"],
-      popular: false
-    }
-  ];
 
   const chatbotsRemaining = userPlan.chatbotsLimit - userPlan.chatbotsUsed;
   const canCreateChatbot = chatbotsRemaining > 0;
 
-  const handleCreateChatbot = () => {
+  // ----------------------------
+  // 🚀 Create Chatbot (then redirect to add website)
+  // ----------------------------
+  const handleCreateChatbot = async () => {
     if (!canCreateChatbot) {
       setShowUpgradeModal(true);
-    } else {
-      navigate("/create-chatbot");
+      return;
+    }
+
+    setIsCreating(true);
+    try {
+      const newChatbot = await createChatbot({
+        name: `Chatbot ${chatbots.length + 1}`,
+        description: "New chatbot",
+        system_prompt: "You are a helpful AI assistant. Answer questions based on the provided context.",
+        temperature: 0.7,
+        model: "gpt-3.5-turbo",
+      });
+
+      console.log("✅ Chatbot created:", newChatbot);
+
+      // ✅ Redirect to website setup step
+      navigate(`/chatbots/${newChatbot.id}/website`);
+    } catch (err) {
+      console.error("❌ Failed to create chatbot:", err);
+      setError(err.response?.data?.detail || "Failed to create chatbot");
+    } finally {
+      setIsCreating(false);
     }
   };
 
+  // ----------------------------
+  // 🌀 Loading & Error States
+  // ----------------------------
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center text-gray-600">
+        <div className="text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-indigo-600 border-r-transparent mb-3"></div>
+          <p>Loading your chatbots...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ----------------------------
+  // 💻 UI Rendering
+  // ----------------------------
   return (
     <div className="w-full max-w-7xl mx-auto">
       {/* === Page Header === */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">Chatbots</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage and monitor your AI assistants</p>
+          <p className="text-sm text-gray-500 mt-1">
+            Manage and monitor your AI assistants
+          </p>
         </div>
         <div className="relative mt-3 sm:mt-0">
           <input
@@ -98,44 +123,63 @@ export default function Chatbots() {
         </div>
       </div>
 
-      {/* === Plan Usage Banner === */}
-      <div className={`mb-6 rounded-2xl p-4 border-2 ${
-        chatbotsRemaining === 0 
-          ? "bg-gradient-to-r from-red-50 to-orange-50 border-red-200" 
-          : chatbotsRemaining <= 1
-          ? "bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200"
-          : "bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-200"
-      }`}>
+      {/* === Error Message === */}
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {/* === Plan Banner === */}
+      <div
+        className={`mb-6 rounded-2xl p-4 border-2 ${
+          chatbotsRemaining === 0
+            ? "bg-gradient-to-r from-red-50 to-orange-50 border-red-200"
+            : chatbotsRemaining <= 3
+            ? "bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-200"
+            : "bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-200"
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-              chatbotsRemaining === 0 ? "bg-red-100" : "bg-indigo-100"
-            }`}>
-              <Crown className={`w-5 h-5 ${chatbotsRemaining === 0 ? "text-red-600" : "text-indigo-600"}`} />
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                chatbotsRemaining === 0 ? "bg-red-100" : "bg-indigo-100"
+              }`}
+            >
+              <Crown
+                className={`w-5 h-5 ${
+                  chatbotsRemaining === 0 ? "text-red-600" : "text-indigo-600"
+                }`}
+              />
             </div>
             <div>
               <p className="text-sm font-semibold text-gray-900">
-                {userPlan.name} Plan • {chatbotsRemaining} chatbot{chatbotsRemaining !== 1 ? 's' : ''} remaining
+                {userPlan.name} Plan • {chatbotsRemaining} chatbot
+                {chatbotsRemaining !== 1 ? "s" : ""} remaining
               </p>
               <p className="text-xs text-gray-600 mt-0.5">
                 {userPlan.chatbotsUsed} of {userPlan.chatbotsLimit} chatbots used
               </p>
             </div>
           </div>
-          
-          {/* Progress Bar */}
+
           <div className="hidden sm:flex items-center gap-4">
             <div className="w-48 h-2 bg-white rounded-full overflow-hidden">
-              <div 
+              <div
                 className={`h-full transition-all duration-500 ${
-                  chatbotsRemaining === 0 
-                    ? "bg-gradient-to-r from-red-500 to-orange-500" 
+                  chatbotsRemaining === 0
+                    ? "bg-gradient-to-r from-red-500 to-orange-500"
                     : "bg-gradient-to-r from-indigo-500 to-blue-500"
                 }`}
-                style={{ width: `${(userPlan.chatbotsUsed / userPlan.chatbotsLimit) * 100}%` }}
+                style={{
+                  width: `${
+                    (userPlan.chatbotsUsed / userPlan.chatbotsLimit) * 100
+                  }%`,
+                }}
               />
             </div>
-            <button 
+            <button
               onClick={() => setShowUpgradeModal(true)}
               className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-medium rounded-lg hover:from-indigo-700 hover:to-blue-700 transition-all shadow-md hover:shadow-lg"
             >
@@ -144,119 +188,93 @@ export default function Chatbots() {
             </button>
           </div>
         </div>
-
-        {/* Mobile Progress & Button */}
-        <div className="sm:hidden mt-3 space-y-3">
-          <div className="w-full h-2 bg-white rounded-full overflow-hidden">
-            <div 
-              className={`h-full transition-all duration-500 ${
-                chatbotsRemaining === 0 
-                  ? "bg-gradient-to-r from-red-500 to-orange-500" 
-                  : "bg-gradient-to-r from-indigo-500 to-blue-500"
-              }`}
-              style={{ width: `${(userPlan.chatbotsUsed / userPlan.chatbotsLimit) * 100}%` }}
-            />
-          </div>
-          <button 
-            onClick={() => setShowUpgradeModal(true)}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-medium rounded-lg hover:from-indigo-700 hover:to-blue-700 transition-all"
-          >
-            <Zap className="w-4 h-4" />
-            Upgrade Plan
-          </button>
-        </div>
       </div>
 
-      {/* === Chatbot Cards Grid === */}
+      {/* === Chatbots Grid === */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10">
-        {/* === Add Chatbot Card === */}
+        {/* Create Chatbot Card */}
         <div
           onClick={handleCreateChatbot}
           className={`cursor-pointer flex flex-col items-center justify-center border-2 border-dashed rounded-2xl h-[280px] transition-all duration-300 group ${
-            canCreateChatbot
+            canCreateChatbot && !isCreating
               ? "border-indigo-300 hover:border-indigo-500 bg-gradient-to-br from-indigo-50/50 to-white hover:from-indigo-50 hover:to-white"
               : "border-gray-300 bg-gray-50 opacity-60 cursor-not-allowed"
           }`}
         >
           <div className="flex flex-col items-center justify-center space-y-3">
-            <div className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg ${
-              canCreateChatbot
-                ? "bg-gradient-to-br from-indigo-500 to-indigo-600 group-hover:from-indigo-600 group-hover:to-indigo-700 shadow-indigo-500/30 group-hover:shadow-xl group-hover:shadow-indigo-500/40 group-hover:scale-110"
-                : "bg-gray-400 shadow-gray-400/20"
-            }`}>
-              <Plus className="w-7 h-7 text-white" />
+            <div
+              className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg ${
+                canCreateChatbot && !isCreating
+                  ? "bg-gradient-to-br from-indigo-500 to-indigo-600 group-hover:from-indigo-600 group-hover:to-indigo-700 shadow-indigo-500/30 group-hover:shadow-xl group-hover:shadow-indigo-500/40 group-hover:scale-110"
+                  : "bg-gray-400 shadow-gray-400/20"
+              }`}
+            >
+              {isCreating ? (
+                <div className="w-7 h-7 border-4 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Plus className="w-7 h-7 text-white" />
+              )}
             </div>
             <div className="text-center px-4">
-              <p className={`text-sm font-semibold transition-colors duration-300 ${
-                canCreateChatbot
-                  ? "text-gray-900 group-hover:text-indigo-600"
-                  : "text-gray-500"
-              }`}>
-                {canCreateChatbot ? "Create New Chatbot" : "Upgrade to Create More"}
+              <p
+                className={`text-sm font-semibold transition-colors duration-300 ${
+                  canCreateChatbot && !isCreating
+                    ? "text-gray-900 group-hover:text-indigo-600"
+                    : "text-gray-500"
+                }`}
+              >
+                {isCreating
+                  ? "Creating Chatbot..."
+                  : canCreateChatbot
+                  ? "Create New Chatbot"
+                  : "Upgrade to Create More"}
               </p>
               <p className="text-xs text-gray-500 mt-1">
-                {canCreateChatbot 
-                  ? `${chatbotsRemaining} slot${chatbotsRemaining !== 1 ? 's' : ''} available` 
-                  : "Limit reached"
-                }
+                {canCreateChatbot
+                  ? `${chatbotsRemaining} slot${
+                      chatbotsRemaining !== 1 ? "s" : ""
+                    } available`
+                  : "Limit reached"}
               </p>
             </div>
           </div>
         </div>
 
-        {/* === Existing Chatbots === */}
+        {/* Existing Chatbots */}
         {chatbots.map((bot) => (
           <div
             key={bot.id}
             className="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-5 hover:shadow-lg hover:border-indigo-200 transition-all duration-300 group cursor-pointer h-[280px] flex flex-col"
+            onClick={() => navigate(`/chatbots/${bot.id}`)}
           >
-            {/* Header */}
             <div className="mb-4">
               <div className="flex items-start justify-between mb-1">
                 <h3 className="text-base font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors">
                   {bot.name}
                 </h3>
-                <span
-                  className={`flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${
-                    bot.growth >= 0 
-                      ? "bg-green-100 text-green-700" 
-                      : "bg-red-100 text-red-600"
-                  }`}
-                >
-                  {bot.growth >= 0 ? (
-                    <TrendingUp className="w-3 h-3" />
-                  ) : (
-                    <TrendingDown className="w-3 h-3" />
-                  )}
-                  {bot.growth >= 0 ? `+${bot.growth}%` : `${bot.growth}%`}
+                <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-green-100 text-green-700">
+                  Active
                 </span>
               </div>
-              <p className="text-xs text-gray-500 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-                {bot.domain}
+              <p className="text-xs text-gray-500 line-clamp-2">
+                {bot.description || "No description"}
               </p>
             </div>
 
-            {/* Chart Visualization */}
             <div className="h-24 flex items-end gap-1 mb-4 bg-gradient-to-t from-indigo-50/50 to-transparent rounded-lg p-2">
-              {bot.chartData.map((height, idx) => (
-                <div 
-                  key={idx}
-                  className="flex-1 bg-gradient-to-t from-indigo-400 to-indigo-500 rounded-t-md transition-all duration-300 hover:from-indigo-500 hover:to-indigo-600"
-                  style={{ height: `${height}%` }}
-                ></div>
-              ))}
+              <div className="w-full bg-gradient-to-t from-indigo-400 to-indigo-500 rounded-t-md h-20"></div>
             </div>
 
-            {/* Stats Footer */}
             <div className="flex items-center justify-between pt-3 border-t border-gray-100 mt-auto">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
                   <BarChart3 className="w-4 h-4 text-indigo-600" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500">Total Users</p>
-                  <p className="text-sm font-semibold text-gray-900">{bot.users}</p>
+                  <p className="text-xs text-gray-500">Knowledge Sources</p>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {bot.source_count || 0}
+                  </p>
                 </div>
               </div>
               <button className="text-xs font-medium text-indigo-600 hover:text-indigo-700 hover:underline transition-colors">
@@ -272,14 +290,13 @@ export default function Chatbots() {
         <h2 className="text-xl font-semibold text-gray-900 mb-6">Get Started</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Card 1 */}
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-yellow-200 transition-all duration-300 group">
+          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all">
             <div className="flex items-start gap-4 mb-4">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-yellow-400 to-orange-400 flex items-center justify-center text-white font-bold text-lg shadow-lg flex-shrink-0">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-yellow-400 to-orange-400 flex items-center justify-center text-white font-bold text-lg shadow-lg">
                 A
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 group-hover:text-yellow-600 transition-colors">
+                <h3 className="font-semibold text-gray-900">
                   How to build your chatbot
                 </h3>
                 <p className="text-sm text-gray-600 mt-2 leading-relaxed">
@@ -292,14 +309,13 @@ export default function Chatbots() {
             </button>
           </div>
 
-          {/* Card 2 */}
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-green-200 transition-all duration-300 group">
+          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all">
             <div className="flex items-start gap-4 mb-4">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center text-white font-bold text-lg shadow-lg flex-shrink-0">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">
                 B
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 group-hover:text-green-600 transition-colors">
+                <h3 className="font-semibold text-gray-900">
                   Learn chatbot basics in minutes
                 </h3>
                 <p className="text-sm text-gray-600 mt-2 leading-relaxed">
@@ -312,18 +328,16 @@ export default function Chatbots() {
             </button>
           </div>
 
-          {/* Card 3 */}
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all duration-300 group">
+          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all">
             <div className="flex items-start gap-4 mb-4">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white font-bold text-lg shadow-lg flex-shrink-0">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">
                 C
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 transition-colors">
-                  Help Center
-                </h3>
+                <h3 className="font-semibold text-gray-900">Help Center</h3>
                 <p className="text-sm text-gray-600 mt-2 leading-relaxed">
-                  Visit our Help Center to learn more about chatbot setup and customization.
+                  Visit our Help Center to learn more about chatbot setup and
+                  customization.
                 </p>
               </div>
             </div>
@@ -338,13 +352,16 @@ export default function Chatbots() {
       {showUpgradeModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-            {/* Modal Header */}
             <div className="sticky top-0 bg-white border-b border-gray-100 p-6 flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-semibold text-gray-900">Upgrade Your Plan</h2>
-                <p className="text-sm text-gray-600 mt-1">Unlock more chatbots and premium features</p>
+                <h2 className="text-2xl font-semibold text-gray-900">
+                  Upgrade Your Plan
+                </h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  Unlock more chatbots and premium features
+                </p>
               </div>
-              <button 
+              <button
                 onClick={() => setShowUpgradeModal(false)}
                 className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors"
               >
@@ -352,67 +369,35 @@ export default function Chatbots() {
               </button>
             </div>
 
-            {/* Plans Grid */}
             <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-              {plans.map((plan) => (
-                <div
-                  key={plan.name}
-                  className={`relative rounded-2xl p-6 border-2 transition-all ${
-                    plan.popular
-                      ? "border-indigo-500 bg-gradient-to-br from-indigo-50 to-white shadow-lg"
-                      : "border-gray-200 bg-white hover:border-gray-300"
-                  }`}
-                >
-                  {plan.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <span className="bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg">
-                        Most Popular
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="text-center mb-6">
-                    <h3 className="text-xl font-bold text-gray-900 mb-2">{plan.name}</h3>
-                    <div className="flex items-baseline justify-center gap-1">
-                      <span className="text-4xl font-bold text-gray-900">{plan.price}</span>
-                      <span className="text-gray-500">{plan.period}</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 mb-6">
-                    <div className="flex items-center gap-2 text-sm">
-                      <div className="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-green-600 text-xs">✓</span>
-                      </div>
-                      <span className="font-semibold text-gray-900">{plan.chatbots}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm">
-                      <div className="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-green-600 text-xs">✓</span>
-                      </div>
-                      <span className="text-gray-700">{plan.messages}</span>
-                    </div>
-                    {plan.features.map((feature, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-sm">
-                        <div className="w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                          <span className="text-green-600 text-xs">✓</span>
-                        </div>
-                        <span className="text-gray-700">{feature}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    className={`w-full py-3 rounded-lg font-semibold transition-all ${
-                      plan.popular
-                        ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white hover:from-indigo-700 hover:to-blue-700 shadow-lg hover:shadow-xl"
-                        : "bg-gray-900 text-white hover:bg-gray-800"
-                    }`}
-                  >
-                    Upgrade to {plan.name}
-                  </button>
+              <div className="rounded-2xl p-6 border-2 border-indigo-500 bg-gradient-to-br from-indigo-50 to-white shadow-lg relative">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                  <span className="bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg">
+                    Most Popular
+                  </span>
                 </div>
-              ))}
+                <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">
+                  Pro
+                </h3>
+                <p className="text-gray-600 text-center mb-6">
+                  50 chatbots • 100,000 messages/month
+                </p>
+                <button className="w-full py-3 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-lg font-semibold hover:from-indigo-700 hover:to-blue-700 transition-all">
+                  Upgrade to Pro
+                </button>
+              </div>
+
+              <div className="rounded-2xl p-6 border-2 border-gray-200 bg-white hover:border-gray-300 transition">
+                <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">
+                  Enterprise
+                </h3>
+                <p className="text-gray-600 text-center mb-6">
+                  Unlimited chatbots • Dedicated support
+                </p>
+                <button className="w-full py-3 bg-gray-900 text-white rounded-lg font-semibold hover:bg-gray-800 transition-all">
+                  Upgrade to Enterprise
+                </button>
+              </div>
             </div>
           </div>
         </div>
