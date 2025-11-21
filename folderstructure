@@ -1,65 +1,192 @@
+# KYLO Frontend - Repository Structure
 
-| __ .git/
-| __ .gitignore
-| __ eslint.config.js
-| __ folderstructure
-| __ index.html
-| __ node_modules/
-| __ package-lock.json
-| __ package.json
-| __ postcss.config.js
-| __ public/
-| __ README.md
-| __ src/
-    | __ App.css
-    | __ App.jsx
-    | __ index.css
-    | __ main.jsx
-    | __ api/
-        | __ analyticsAPI.js
-        | __ authAPI.js
-        | __ axiosClient.js
-        | __ chatbotAPI.js
-        | __ websiteAPI.js
-    | __ assets/
-    | __ components/
-        | __ charts/ (empty)
-        | __ forms/ (empty)
-        | __ layouts/
-            | __ AuthLayout.jsx
-            | __ CreateChatbotLayout.jsx
-            | __ DashboardLayout.jsx
-            | __ DashboardNavbar.jsx
-            | __ DashboardSidebar.jsx
-        | __ pages/
-            | __ auth/
-            | __ dashboard/
-                | __ billing/
-                | __ chatbot/
-                | __ profile/
-        | __ ui/
-    | __ context/
-        | __ AuthContext.jsx
-    | __ hooks/ (empty)
-    | __ pages/
-        | __ auth/
-            | __ ForgotPassword.jsx
-            | __ Login.jsx
-            | __ Signup.jsx
-            | __ VerifyEmail.jsx
-        | __ dashboard/
-            | __ index.jsx
-            | __ billing/ (empty)
-            | __ chatbot/ (empty)
-            | __ create-chatbot/
-                | __ Step1Website.jsx
-                | __ Step2Documents.jsx
-                | __ Step3Customize.jsx
-            | __ profile/ (empty)
-    | __ routes/
-        | __ ProtectedRoute.jsx
-        | __ PublicRoute.jsx
-    | __ services/
-        | __ dateService.js
-        | __ storageService.js
-        | __ tokenService.js
+## 📁 Project Root Configuration Files
+
+```
+kylo/frontend/
+├── .env                          # Environment variables
+├── .git/                         # Git repository
+├── .gitignore                    # Git ignore rules
+├── eslint.config.js              # ESLint configuration
+├── index.html                    # HTML entry point
+├── package.json                  # Project dependencies & scripts
+├── package-lock.json             # Locked dependency versions
+├── postcss.config.js             # PostCSS configuration
+├── tailwind.config.js            # Tailwind CSS configuration
+├── vite.config.js                # Vite build tool configuration
+├── README.md                     # Project documentation
+├── folderstructure               # This file - folder structure documentation
+└── node_modules/                 # Installed dependencies
+```
+
+---
+
+## 📂 Source Directory Structure (`src/`)
+
+### 🎯 Root Level Files
+
+```
+src/
+├── main.jsx                      # Application entry point (React bootstrap)
+├── App.jsx                       # Root component
+├── App.css                       # Root application styles
+├── index.css                     # Global styles
+```
+
+### 📡 API Layer (`src/api/`)
+
+Centralized API integration and Axios configuration.
+
+```
+src/api/
+├── axiosClient.js                # Axios instance configuration
+├── authAPI.js                    # Authentication API endpoints
+├── chatbotAPI.js                 # Chatbot API endpoints
+├── websiteAPI.js                 # Website API endpoints
+└── analyticsAPI.js               # Analytics API endpoints
+```
+
+### 🖼️ Assets (`src/assets/`)
+
+Static files and media resources.
+
+```
+src/assets/
+├── favicon.svg                   # Favicon
+├── logo.svg                      # Logo (SVG)
+├── kylo-logo.png                 # Logo (PNG)
+└── jennifer.jpg                  # Sample/profile image
+```
+
+### 🧩 Components (`src/components/`)
+
+Reusable React components organized by type.
+
+```
+src/components/
+│
+├── layouts/                      # Layout wrapper components
+│   ├── AuthLayout.jsx            # Authentication pages layout
+│   ├── CreateChatbotLayout.jsx   # Chatbot creation flow layout
+│   ├── DashboardLayout.jsx       # Main dashboard layout
+│   ├── DashboardNavbar.jsx       # Top navigation bar
+│   └── DashboardSidebar.jsx      # Side navigation menu
+│
+├── pages/                        # Page-specific components
+│   └── dashboard/
+│       └── chatbot/
+│           └── WebsitePagesList.jsx  # Display list of website pages
+│
+├── ui/                           # Reusable UI components
+│   └── WelcomeModal.jsx          # Welcome modal component
+│
+├── charts/                       # (Empty - Reserved for chart components)
+└── forms/                        # (Empty - Reserved for form components)
+```
+
+### 📦 Context (`src/context/`)
+
+React Context API for state management.
+
+```
+src/context/
+└── AuthContext.jsx               # Authentication context provider
+```
+
+### 📄 Pages (`src/pages/`)
+
+Full page components organized by feature/route.
+
+```
+src/pages/
+│
+├── auth/                         # Authentication pages
+│   ├── Login.jsx                 # Login page
+│   ├── Signup.jsx                # Sign up page
+│   ├── ForgotPassword.jsx        # Forgot password page
+│   └── VerifyEmail.jsx           # Email verification page
+│
+└── dashboard/                    # Dashboard pages
+    ├── index.jsx                 # Dashboard home page
+    │
+    ├── create-chatbot/           # Chatbot creation flow
+    │   ├── Step1Website.jsx      # Step 1: Website input
+    │   ├── Step2Documents.jsx    # Step 2: Document upload
+    │   ├── Step3Customize.jsx    # Step 3: Customization
+    │   └── CrawlingProgress.jsx  # Crawling status display
+    │
+    ├── billing/                  # (Empty - Reserved for billing pages)
+    ├── chatbot/                  # (Empty - Reserved for chatbot pages)
+    └── profile/                  # (Empty - Reserved for profile pages)
+```
+
+### 🛣️ Routes (`src/routes/`)
+
+Route protection and routing configuration.
+
+```
+src/routes/
+├── ProtectedRoute.jsx            # Route guard for authenticated pages
+└── PublicRoute.jsx               # Route guard for public pages
+```
+
+### 🔧 Services (`src/services/`)
+
+Utility functions and services for common operations.
+
+```
+src/services/
+├── tokenService.js               # Token management (store, retrieve, clear)
+├── storageService.js             # Local/session storage operations
+└── dateService.js                # Date formatting and manipulation
+```
+
+### 📁 Hooks (Empty)
+
+```
+src/hooks/                         # (Reserved for custom React hooks)
+```
+
+---
+
+## 📊 Summary
+
+| Category | Purpose |
+|----------|---------|
+| **API** | Centralized backend communication via Axios |
+| **Components** | Reusable UI elements and layouts |
+| **Pages** | Full-page components for routing |
+| **Context** | Global state management (Auth) |
+| **Services** | Utility functions for common tasks |
+| **Routes** | Route protection and authentication guards |
+| **Assets** | Static images and media files |
+
+---
+
+## 🎯 Key Features Structure
+
+### Authentication Flow
+- Login → Signup → Verify Email → Forgot Password (all in `pages/auth/`)
+- Protected by `ProtectedRoute.jsx`
+
+### Chatbot Creation Workflow
+- Multi-step process in `pages/dashboard/create-chatbot/`
+- Step 1: Website URL input
+- Step 2: Document upload
+- Step 3: Customization
+- Progress tracking with `CrawlingProgress.jsx`
+
+### Dashboard
+- Main dashboard with sidebar navigation
+- Components in `components/layouts/`
+- Future expansion: billing, profile, chatbot management pages
+
+---
+
+## 🚀 Technology Stack
+
+- **Framework**: React + Vite
+- **Styling**: Tailwind CSS + PostCSS
+- **HTTP Client**: Axios
+- **Linting**: ESLint
+- **State Management**: React Context API

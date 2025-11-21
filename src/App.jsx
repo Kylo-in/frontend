@@ -1,3 +1,4 @@
+// src/App.jsx — update routes to add chatbots/:chatbotId route
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "./components/layouts/DashboardLayout";
 import Chatbots from "./pages/dashboard/index";
@@ -33,7 +34,6 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* === Public (Auth) Routes === */}
           <Route element={<PublicRoute />}>
             <Route element={<AuthLayout />}>
               <Route path="/login" element={<Login />} />
@@ -42,25 +42,32 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* === Protected (Dashboard) Routes === */}
           <Route element={<ProtectedRoute />}>
-            {/* === Dashboard Layout (with Sidebar & Navbar) === */}
             <Route path="/" element={<DashboardLayout />}>
+              <Route index element={<Navigate to="chatbots" replace />} />
+
               {/* Dashboard main pages */}
               <Route path="chatbots" element={<Chatbots />} />
 
-              {/* === Create Chatbot Flow inside Dashboard Layout === */}
+              {/* === Create Chatbot Flow (existing static path kept) === */}
               <Route path="create-chatbot" element={<CreateChatbotLayout />}>
                 <Route path="website" element={<Step1Website />} />
                 <Route path="upload" element={<Step2Documents />} />
                 <Route path="customize" element={<Step3Customize />} />
-                {/* Default redirect to Step 1 */}
+                <Route index element={<Navigate to="website" replace />} />
+              </Route>
+
+              {/* === NEW: Mount the same CreateChatbotLayout at /chatbots/:chatbotId === */}
+              <Route path="chatbots/:chatbotId" element={<CreateChatbotLayout />}>
+                <Route path="website" element={<Step1Website />} />
+                <Route path="upload" element={<Step2Documents />} />
+                <Route path="customize" element={<Step3Customize />} />
+                {/* default redirect to website step */}
                 <Route index element={<Navigate to="website" replace />} />
               </Route>
             </Route>
           </Route>
 
-          {/* === Catch-All Redirect === */}
           <Route path="*" element={<CatchAllRedirect />} />
         </Routes>
       </Router>

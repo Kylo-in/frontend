@@ -1,3 +1,5 @@
+// src/pages/dashboard/create-chatbot/Step3Customize.jsx
+
 import React from "react";
 import { Sliders } from "lucide-react";
 import { useNavigate } from "react-router-dom";
