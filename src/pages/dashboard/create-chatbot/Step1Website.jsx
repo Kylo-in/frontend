@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Sparkles,
   ExternalLink,
+  CheckCircle2,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -34,7 +35,10 @@ export default function Step1Website({ onNext }) {
   const [websiteData, setWebsiteData] = useState(null);
   const [crawlStatus, setCrawlStatus] = useState(null);
   const [isPolling, setIsPolling] = useState(false);
-  const [isWaitingForCrawl, setIsWaitingForCrawl] = useState(false);
+
+  // ✅ NEW: Embedding status
+  const [hasEmbeddings, setHasEmbeddings] = useState(false);
+  const [embeddedPagesCount, setEmbeddedPagesCount] = useState(0);
 
   // Pages states
   const [crawledPages, setCrawledPages] = useState([]);
@@ -88,9 +92,15 @@ export default function Step1Website({ onNext }) {
         
         const status = site.crawl_status;
         setCrawlStatus(status);
-        console.log("📊 Current crawl status:", status);
         
-        if (["processing", "in_progress"].includes(status)) {
+        // ✅ NEW: Set embedding status
+        setHasEmbeddings(site.has_embeddings || false);
+        setEmbeddedPagesCount(site.embedded_pages_count || 0);
+        
+        console.log("📊 Current crawl status:", status);
+        console.log("🎓 Has embeddings:", site.has_embeddings);
+        
+        if (["processing", "in_progress", "pending"].includes(status)) {
           setIsPolling(true);
         }
       } else {
@@ -98,6 +108,8 @@ export default function Step1Website({ onNext }) {
         setUrl("");
         setCrawledPages([]);
         setCrawlStatus(null);
+        setHasEmbeddings(false);
+        setEmbeddedPagesCount(0);
       }
     } catch (err) {
       console.error("❌ Failed to fetch website info:", err);
@@ -143,11 +155,6 @@ export default function Step1Website({ onNext }) {
 
         console.log("🔄 Polling - Status:", newStatus, "Pages:", pages.length);
 
-        // If crawl has started (status changed or pages found), hide waiting message
-        if (newStatus && newStatus !== "pending" || pages.length > 0) {
-          setIsWaitingForCrawl(false);
-        }
-
         setCrawledPages((prev) => {
           const seen = new Set(prev.map((p) => p.id));
           const merged = [...prev];
@@ -172,7 +179,6 @@ export default function Step1Website({ onNext }) {
           stopped = true;
           setIsPolling(false);
           setLoadingPages(false);
-          setIsWaitingForCrawl(false);
           console.log("✅ Crawl completed! Status:", newStatus, "Total pages:", pages.length);
         }
       } catch (err) {
@@ -260,8 +266,8 @@ export default function Step1Website({ onNext }) {
       setLoadingPages(true);
       setCrawledPages([]);
       setCategorizedPages({});
-      setCrawlStatus("processing");
-      setIsWaitingForCrawl(true); // Show waiting message
+      setCrawlStatus("pending");
+      setHasEmbeddings(false); // Reset embedding status on new crawl
 
       await addWebsiteToChatbot(chatbotId, {
         base_url: formattedUrl,
@@ -279,20 +285,18 @@ export default function Step1Website({ onNext }) {
       setLoadingPages(false);
       setIsAddingWebsite(false);
       setCrawlStatus(null);
-      setIsWaitingForCrawl(false);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Train Model Handler - OPTIMIZED with better UX
+  // Train Model Handler
   const handleTrainModel = async () => {
     if (crawledPages.length === 0) {
       setError("No pages to train. Please crawl the website first.");
       return;
     }
 
-    // Prevent double-clicks
     if (isTraining) return;
 
     setIsTraining(true);
@@ -305,18 +309,16 @@ export default function Step1Website({ onNext }) {
     try {
       console.log("🚀 Starting embedding generation for", crawledPages.length, "pages");
       
-      // Step 1: Call the train API endpoint
       const response = await trainChatbotModel(chatbotId);
       
       console.log("✅ Training job created:", response);
       setTrainingJobId(response.job_id);
       setTrainingMessage("Processing pages...");
       
-      // Step 2: Poll for training progress
       const jobId = response.job_id;
       let isComplete = false;
       let pollCount = 0;
-      const maxPolls = 600; // 30 minutes max
+      const maxPolls = 600;
       
       pollInterval = setInterval(async () => {
         if (isComplete || pollCount >= maxPolls) {
@@ -335,11 +337,9 @@ export default function Step1Website({ onNext }) {
           const status = await getTrainingStatus(jobId);
           console.log("📊 Training progress:", status);
           
-          // Update progress bar with smooth transitions
           const progress = Math.min(status.progress_percentage || 0, 100);
           setTrainingProgress(progress);
           
-          // Dynamic status messages
           if (progress < 25) {
             setTrainingMessage("Analyzing content structure...");
           } else if (progress < 50) {
@@ -352,7 +352,6 @@ export default function Step1Website({ onNext }) {
             setTrainingMessage("Almost done...");
           }
           
-          // Check completion status
           if (status.status === "completed") {
             isComplete = true;
             clearInterval(pollInterval);
@@ -361,15 +360,15 @@ export default function Step1Website({ onNext }) {
             setTrainingProgress(100);
             setTrainingMessage("Training completed!");
             
-            // Update knowledge source status
+            // ✅ Update embedding status
+            setHasEmbeddings(true);
+            
             await fetchWebsiteData();
             
-            // Brief success message before transition
             setTimeout(() => {
               setIsTraining(false);
               setTrainingMessage("");
               
-              // Optional: Auto-advance to next step
               if (onNext) {
                 setTimeout(() => onNext(), 500);
               }
@@ -396,7 +395,6 @@ export default function Step1Website({ onNext }) {
         } catch (pollError) {
           console.error("⚠️ Polling error:", pollError);
           
-          // Handle 404 (job not found) - stop polling
           if (pollError.response?.status === 404) {
             isComplete = true;
             clearInterval(pollInterval);
@@ -404,9 +402,8 @@ export default function Step1Website({ onNext }) {
             setTrainingMessage("");
             setIsTraining(false);
           }
-          // For other errors, continue polling (might be temporary network issue)
         }
-      }, 3000); // Poll every 3 seconds
+      }, 3000);
       
     } catch (err) {
       console.error("❌ Failed to start training:", err);
@@ -440,25 +437,42 @@ export default function Step1Website({ onNext }) {
     }
   };
 
-  // Computed states for button logic
+  // ✅ UPDATED: Computed states for button logic
   const isConfigured = !!websiteData || isAddingWebsite;
-  const isCrawling = crawlStatus === "processing" || crawlStatus === "in_progress" || isWaitingForCrawl;
+  
+  const isQueued = crawlStatus === "pending" && crawledPages.length === 0;
+  const isActivelyCrawling = ["processing", "in_progress"].includes(crawlStatus);
+  const isCrawling = isQueued || isActivelyCrawling;
+  
+  const isWaitingForCrawl = ["pending", "processing", "in_progress"].includes(crawlStatus) && crawledPages.length === 0 && websiteData;
+  
   const isCrawlCompleted = crawlStatus === "completed";
   const hasCrawledPages = crawledPages && crawledPages.length > 0;
-  const canTrain = isCrawlCompleted && hasCrawledPages && !isTraining;
+  
+  // ✅ NEW: Only show train button if crawl is complete, has pages, not training, and NO embeddings exist
+  const canTrain = isCrawlCompleted && hasCrawledPages && !isTraining && !hasEmbeddings;
+  
+  // Show "Already Trained" status
+  const isAlreadyTrained = hasEmbeddings && isCrawlCompleted;
 
-  // Disable all actions during training
-  const isAnyActionDisabled = isSubmitting || isCrawling || isTraining;
+  const isInputDisabled = isSubmitting || isTraining || (websiteData && ["pending", "processing", "in_progress"].includes(crawlStatus));
+  const isAnyActionDisabled = isSubmitting || isTraining;
 
   console.log("🎯 Button State:", {
     crawlStatus,
+    isQueued,
+    isActivelyCrawling,
     isCrawling,
+    isWaitingForCrawl,
     isCrawlCompleted,
     hasCrawledPages,
     canTrain,
+    hasEmbeddings,
+    isAlreadyTrained,
     pagesCount: crawledPages.length,
     isTraining,
     trainingProgress,
+    isInputDisabled,
   });
 
   return (
@@ -528,7 +542,7 @@ export default function Step1Website({ onNext }) {
                 placeholder="Enter your website URL (e.g., example.com)"
                 value={url}
                 onChange={handleChange}
-                disabled={isAnyActionDisabled}
+                disabled={isInputDisabled}
                 className={`w-full px-4 sm:px-5 py-3 sm:py-3.5 rounded-lg sm:rounded-xl border text-sm sm:text-base text-gray-800 transition-all duration-300 ${
                   error
                     ? "border-red-300 focus:border-red-500 focus:ring-red-100 bg-red-50/30"
@@ -536,12 +550,12 @@ export default function Step1Website({ onNext }) {
                     ? "border-green-300 focus:border-green-500 focus:ring-green-100 bg-green-50/30"
                     : "border-gray-200 focus:border-indigo-500 focus:ring-indigo-100 bg-white hover:border-gray-300"
                 } focus:ring-4 outline-none shadow-sm hover:shadow-md focus:shadow-lg ${
-                  isAnyActionDisabled ? "opacity-60 cursor-not-allowed" : ""
+                  isInputDisabled ? "opacity-60 cursor-not-allowed" : ""
                 }`}
               />
               
               <div className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                {isValidUrl && !isAnyActionDisabled && (
+                {isValidUrl && !isInputDisabled && (
                   <div className="bg-green-500 rounded-full p-1 animate-in zoom-in duration-300">
                     <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white" />
                   </div>
@@ -566,7 +580,30 @@ export default function Step1Website({ onNext }) {
           )}
         </div>
 
-        {/* Training Progress Bar - ENHANCED */}
+        {/* ✅ NEW: Already Trained Status */}
+        {isAlreadyTrained && !isTraining && (
+          <div className="w-full mt-4 animate-in fade-in duration-300">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div className="flex-1">
+                  <h4 className="text-sm font-medium text-emerald-900 mb-1">
+                    Model Already Trained
+                  </h4>
+                  <p className="text-xs text-emerald-700 leading-relaxed">
+                    Your chatbot has been trained on {embeddedPagesCount} pages. 
+                    The embeddings are ready and your chatbot can answer questions. 
+                    Proceed to the next step to configure your chatbot.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Training Progress Bar */}
         {isTraining && trainingProgress >= 0 && (
           <div className="w-full mt-4 animate-in fade-in duration-300">
             <div className="flex items-center justify-between mb-2">
@@ -585,7 +622,6 @@ export default function Step1Website({ onNext }) {
                 className="bg-gradient-to-r from-emerald-500 to-emerald-600 h-2.5 rounded-full transition-all duration-500 ease-out relative overflow-hidden"
                 style={{ width: `${trainingProgress}%` }}
               >
-                {/* Animated shimmer effect */}
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
               </div>
             </div>
@@ -596,7 +632,7 @@ export default function Step1Website({ onNext }) {
           </div>
         )}
 
-        {/* Crawl Waiting Message - NEW */}
+        {/* Crawl Waiting Message */}
         {isWaitingForCrawl && !isTraining && (
           <div className="w-full mt-4 animate-in fade-in duration-300">
             <div className="bg-blue-50 border border-blue-100 rounded-lg p-4">
@@ -631,7 +667,7 @@ export default function Step1Website({ onNext }) {
           </div>
         )}
 
-        {/* Action Buttons - OPTIMIZED LAYOUT */}
+        {/* Action Buttons */}
         <div
           className={`w-full sm:w-auto flex flex-col-reverse sm:flex-row gap-3 mt-6 sm:mt-8 transition-all duration-500 ${
             isConfigured ? "sm:justify-start" : "sm:justify-center"
@@ -646,7 +682,7 @@ export default function Step1Website({ onNext }) {
             Back
           </button>
 
-          {/* Primary Action Button: Train Model OR Update Website */}
+          {/* Primary Action Button - Train Model or Add Website */}
           {canTrain ? (
             <button
               onClick={handleTrainModel}
@@ -671,23 +707,33 @@ export default function Step1Website({ onNext }) {
                 </>
               )}
             </button>
-          ) : (
+          ) : !isAlreadyTrained && (
             <button
               onClick={handleSubmit}
-              disabled={!isValidUrl || isAnyActionDisabled}
+              disabled={!isValidUrl || isAnyActionDisabled || isCrawling}
               className={`w-full sm:w-auto px-6 sm:px-8 py-2.5 sm:py-3 text-sm sm:text-base rounded-lg sm:rounded-xl font-medium flex items-center justify-center gap-2 transition-all duration-200 shadow-md ${
-                isValidUrl && !isAnyActionDisabled
+                isValidUrl && !isAnyActionDisabled && !isCrawling
                   ? "bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800 hover:scale-[1.02] active:scale-[0.98] hover:shadow-lg"
                   : "bg-gray-200 text-gray-400 cursor-not-allowed"
               }`}
             >
-              {isSubmitting || isCrawling ? (
+              {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="hidden sm:inline">
-                    {isCrawling ? "Crawling..." : "Starting..."}
-                  </span>
-                  <span className="sm:hidden">Processing...</span>
+                  <span className="hidden sm:inline">Starting...</span>
+                  <span className="sm:hidden">Starting...</span>
+                </>
+              ) : isQueued ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="hidden sm:inline">In Queue...</span>
+                  <span className="sm:hidden">Queued...</span>
+                </>
+              ) : isActivelyCrawling ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="hidden sm:inline">Crawling...</span>
+                  <span className="sm:hidden">Crawling...</span>
                 </>
               ) : websiteData ? (
                 <>
@@ -715,7 +761,7 @@ export default function Step1Website({ onNext }) {
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
-    </div>
+      </div>
 
       <style jsx>{`
         @keyframes shimmer {
