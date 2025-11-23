@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { useParams } from "react-router-dom";
+// src/components/layouts/CreateChatbotLayout.jsx
+import React, { createContext, useCallback, useEffect, useState } from "react";
+import { Outlet, useParams, useLocation, useNavigate } from "react-router-dom";
 import { Globe, Upload, Sparkles, Check, Bot, Pencil } from "lucide-react";
-import Step1Website from "../../pages/dashboard/create-chatbot/Step1Website";
-import Step2Documents from "../../pages/dashboard/create-chatbot/Step2Documents";
-import Step3Customize from "../../pages/dashboard/create-chatbot/Step3Customize";
 import { getChatbotById, updateChatbot } from "../../api/chatbotAPI";
 
-export default function CreateChatbotLayout() {
-  const { chatbotId } = useParams(); // <- read param if present
+export const ChatbotContext = createContext(null);
 
-  const [activeStep, setActiveStep] = useState(1);
+export default function CreateChatbotLayout() {
+  const { chatbotId } = useParams(); // read param if present
+  const location = useLocation();
+  const navigate = useNavigate();
 
   // Name states
   const [chatbotName, setChatbotName] = useState("Customer Support Bot");
@@ -19,12 +19,30 @@ export default function CreateChatbotLayout() {
   const [nameError, setNameError] = useState("");
 
   const steps = [
-    { id: 1, name: "Set up", icon: Globe, component: Step1Website },
-    { id: 2, name: "Train", icon: Upload, component: Step2Documents },
-    { id: 3, name: "Customize", icon: Sparkles, component: Step3Customize },
+    { id: 1, name: "Set up", icon: Globe, route: "website" },
+    { id: 2, name: "Train", icon: Upload, route: "upload" },
+    { id: 3, name: "Customize", icon: Sparkles, route: "customize" },
   ];
 
-  const CurrentStepComponent = steps.find((s) => s.id === activeStep)?.component;
+  // active step derived from current pathname (router-driven)
+  const [activeStep, setActiveStep] = useState(1);
+
+  // map pathname to step
+  useEffect(() => {
+    const path = location.pathname.toLowerCase();
+    if (path.includes("/website")) setActiveStep(1);
+    else if (path.includes("/upload")) setActiveStep(2);
+    else if (path.includes("/customize")) setActiveStep(3);
+    else setActiveStep(1);
+  }, [location.pathname]);
+
+  const basePath = chatbotId ? `/chatbots/${chatbotId}` : "/create-chatbot";
+
+  const goToStepRoute = (stepId) => {
+    const step = steps.find((s) => s.id === stepId);
+    if (!step) return;
+    navigate(`${basePath}/${step.route}`);
+  };
 
   // Fetch chatbot when chatbotId exists
   const fetchChatbot = useCallback(async () => {
@@ -86,125 +104,121 @@ export default function CreateChatbotLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f9fafb]">
-      <div className="max-w-7xl mx-auto">
-        {/* Chatbot Header */}
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-5">
-          {/* Left: Bot Info */}
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-indigo-600 shadow-md">
-              <Bot className="w-7 h-7 text-white" strokeWidth={2} />
+    <ChatbotContext.Provider value={{ chatbotId }}>
+      <div className="min-h-screen bg-[#f9fafb]">
+        <div className="max-w-7xl mx-auto">
+          {/* Chatbot Header */}
+          <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-5">
+            {/* Left: Bot Info */}
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-indigo-600 shadow-md">
+                <Bot className="w-7 h-7 text-white" strokeWidth={2} />
+              </div>
+              <div>
+                {isEditingName ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={chatbotName}
+                      onChange={handleNameChange}
+                      onBlur={handleNameBlur}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.currentTarget.blur();
+                        } else if (e.key === "Escape") {
+                          // cancel edit
+                          setIsEditingName(false);
+                          fetchChatbot(); // revert to server name
+                        }
+                      }}
+                      autoFocus
+                      disabled={isNameSaving}
+                      className="text-xl font-semibold text-gray-900 border-b-2 border-indigo-500 focus:outline-none bg-transparent px-1 -ml-1"
+                    />
+                    {isNameSaving && <span className="text-sm text-gray-500">Saving...</span>}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 group">
+                    <h2 className="text-xl font-semibold text-gray-900 tracking-tight">
+                      {isNameLoading ? "Loading..." : chatbotName}
+                    </h2>
+                    <button
+                      onClick={() => {
+                        setIsEditingName(true);
+                        setTimeout(() => {
+                          // focus handled by autoFocus; fallback for accessibility
+                          const el = document.querySelector('input[autoFocus]');
+                          if (el) el.focus();
+                        }, 50);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1.5 rounded-md hover:bg-gray-100"
+                      aria-label="Edit chatbot name"
+                    >
+                      <Pencil size={15} className="text-gray-400" />
+                    </button>
+                  </div>
+                )}
+                <p className="text-sm text-gray-500 mt-1 font-medium">Setup in progress</p>
+
+                {nameError && <p className="text-xs text-red-600 mt-2">{nameError}</p>}
+              </div>
             </div>
-            <div>
-              {isEditingName ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={chatbotName}
-                    onChange={handleNameChange}
-                    onBlur={handleNameBlur}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.currentTarget.blur();
-                      } else if (e.key === "Escape") {
-                        // cancel edit
-                        setIsEditingName(false);
-                        fetchChatbot(); // revert to server name
-                      }
-                    }}
-                    autoFocus
-                    disabled={isNameSaving}
-                    className="text-xl font-semibold text-gray-900 border-b-2 border-indigo-500 focus:outline-none bg-transparent px-1 -ml-1"
-                  />
-                  {isNameSaving && <span className="text-sm text-gray-500">Saving...</span>}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 group">
-                  <h2 className="text-xl font-semibold text-gray-900 tracking-tight">
-                    {isNameLoading ? "Loading..." : chatbotName}
-                  </h2>
-                  <button
-                    onClick={() => {
-                      setIsEditingName(true);
-                      setTimeout(() => {
-                        // focus handled by autoFocus; fallback for accessibility
-                        const el = document.querySelector(
-                          'input[autoFocus]'
-                        );
-                        if (el) el.focus();
-                      }, 50);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1.5 rounded-md hover:bg-gray-100"
-                    aria-label="Edit chatbot name"
-                  >
-                    <Pencil size={15} className="text-gray-400" />
-                  </button>
-                </div>
-              )}
-              <p className="text-sm text-gray-500 mt-1 font-medium">
-                Setup in progress
-              </p>
 
-              {nameError && (
-                <p className="text-xs text-red-600 mt-2">{nameError}</p>
-              )}
-            </div>
-          </div>
+            {/* Right: Steps (router-driven) */}
+            <div className="flex items-center bg-gray-50 rounded-full border border-gray-200 px-1.5 py-1.5 shadow-inner">
+              {steps.map((step, index) => {
+                const Icon = step.icon;
+                const isActive = activeStep === step.id;
 
-          {/* Right: Steps */}
-          <div className="flex items-center bg-gray-50 rounded-full border border-gray-200 px-1.5 py-1.5 shadow-inner">
-            {steps.map((step, index) => {
-              const Icon = step.icon;
-              const isActive = activeStep === step.id;
-              const isCompleted = activeStep > step.id;
+                // step considered completed if its id is less than active
+                const isCompleted = activeStep > step.id;
 
-              return (
-                <React.Fragment key={step.id}>
-                  <button
-                    onClick={() => setActiveStep(step.id)}
-                    className={`flex items-center gap-2.5 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 ${
-                      isActive
-                        ? "bg-indigo-600 text-white shadow-md scale-105"
-                        : isCompleted
-                        ? "text-gray-800 hover:bg-gray-100"
-                        : "text-gray-500 hover:bg-gray-100"
-                    }`}
-                  >
-                    <div
-                      className={`w-5 h-5 flex items-center justify-center rounded-full transition-all duration-300 ${
-                        isCompleted
-                          ? "bg-emerald-500 text-white"
-                          : isActive
-                          ? "bg-white/30 text-white"
-                          : "bg-gray-200 text-gray-500"
+                return (
+                  <React.Fragment key={step.id}>
+                    <button
+                      onClick={() => goToStepRoute(step.id)}
+                      className={`flex items-center gap-2.5 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 ${
+                        isActive
+                          ? "bg-indigo-600 text-white shadow-md scale-105"
+                          : isCompleted
+                          ? "text-gray-800 hover:bg-gray-100"
+                          : "text-gray-500 hover:bg-gray-100"
                       }`}
                     >
-                      {isCompleted ? (
-                        <Check size={13} strokeWidth={3} />
-                      ) : (
-                        <Icon size={13} strokeWidth={2.5} />
-                      )}
-                    </div>
-                    <span className="whitespace-nowrap">{step.name}</span>
-                  </button>
-                  {index < steps.length - 1 && (
-                    <div
-                      className={`w-4 h-0.5 mx-1 rounded-full transition-colors duration-300 ${
-                        isCompleted ? "bg-emerald-400" : "bg-gray-300"
-                      }`}
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
+                      <div
+                        className={`w-5 h-5 flex items-center justify-center rounded-full transition-all duration-300 ${
+                          isCompleted
+                            ? "bg-emerald-500 text-white"
+                            : isActive
+                            ? "bg-white/30 text-white"
+                            : "bg-gray-200 text-gray-500"
+                        }`}
+                      >
+                        {isCompleted ? <Check size={13} strokeWidth={3} /> : <Icon size={13} strokeWidth={2.5} />}
+                      </div>
+                      <span className="whitespace-nowrap">{step.name}</span>
+                    </button>
+
+                    {index < steps.length - 1 && (
+                      <div
+                        className={`w-4 h-0.5 mx-1 rounded-full transition-colors duration-300 ${
+                          activeStep > step.id ? "bg-emerald-400" : "bg-gray-300"
+                        }`}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Step Content */}
+          <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8">
+            {/* nested routes will render here; each step reads chatbotId via useParams() or ChatbotContext */}
+            <Outlet />
           </div>
         </div>
-
-        {/* Step Content */}
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8">
-          {CurrentStepComponent && <CurrentStepComponent />}
-        </div>
       </div>
-    </div>
+    </ChatbotContext.Provider>
   );
 }

@@ -11,7 +11,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 
 // === Chatbot Creation Flow ===
 import CreateChatbotLayout from "./components/layouts/CreateChatbotLayout";
-import Step1Website from "./pages/dashboard/create-chatbot/Step1Website";
+import Step1Website from "./pages/dashboard/create-chatbot/step1/Step1Website";
 import Step2Documents from "./pages/dashboard/create-chatbot/Step2Documents";
 import Step3Customize from "./pages/dashboard/create-chatbot/Step3Customize";
 
