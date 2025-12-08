@@ -1,4 +1,4 @@
-// src/App.jsx — update routes to add chatbots/:chatbotId route
+// src/App.jsx
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "./components/layouts/DashboardLayout";
 import Chatbots from "./pages/dashboard/index";
@@ -12,8 +12,8 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 // === Chatbot Creation Flow ===
 import CreateChatbotLayout from "./components/layouts/CreateChatbotLayout";
 import Step1Website from "./pages/dashboard/create-chatbot/step1/Step1Website";
-import Step2Documents from "./pages/dashboard/create-chatbot/Step2Documents";
-import Step3Customize from "./pages/dashboard/create-chatbot/Step3Customize";
+import Step2Customize from "./pages/dashboard/create-chatbot/step2/Step2Customize";
+import Step3EmbedWidget from "./pages/dashboard/create-chatbot/step3/Step3EmbedWidget";
 
 function CatchAllRedirect() {
   const { user, loading } = useAuth();
@@ -34,6 +34,7 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
+          {/* Public auth routes */}
           <Route element={<PublicRoute />}>
             <Route element={<AuthLayout />}>
               <Route path="/login" element={<Login />} />
@@ -42,6 +43,7 @@ export default function App() {
             </Route>
           </Route>
 
+          {/* Protected dashboard routes */}
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<DashboardLayout />}>
               <Route index element={<Navigate to="chatbots" replace />} />
@@ -49,25 +51,31 @@ export default function App() {
               {/* Dashboard main pages */}
               <Route path="chatbots" element={<Chatbots />} />
 
-              {/* === Create Chatbot Flow (existing static path kept) === */}
+              {/* === Create Chatbot Flow (generic, no chatbotId yet) === */}
               <Route path="create-chatbot" element={<CreateChatbotLayout />}>
+                {/* Step 1: Website / training source */}
                 <Route path="website" element={<Step1Website />} />
-                <Route path="upload" element={<Step2Documents />} />
-                <Route path="customize" element={<Step3Customize />} />
+                {/* Step 2: Customize widget look & feel */}
+                <Route path="customize" element={<Step2Customize />} />
+                {/* Step 3: Embed widget code */}
+                <Route path="embed" element={<Step3EmbedWidget />} />
+                {/* default redirect to step 1 */}
                 <Route index element={<Navigate to="website" replace />} />
               </Route>
 
-              {/* === NEW: Mount the same CreateChatbotLayout at /chatbots/:chatbotId === */}
+              {/* === Edit Existing Chatbot Flow === */}
               <Route path="chatbots/:chatbotId" element={<CreateChatbotLayout />}>
-                <Route path="website" element={<Step1Website />} />
-                <Route path="upload" element={<Step2Documents />} />
-                <Route path="customize" element={<Step3Customize />} />
-                {/* default redirect to website step */}
-                <Route index element={<Navigate to="website" replace />} />
+                {/* Keep "train" for existing bots, mapped to same Step1Website */}
+                <Route path="train" element={<Step1Website />} />
+                <Route path="customize" element={<Step2Customize />} />
+                <Route path="embed" element={<Step3EmbedWidget />} />
+                {/* default redirect to train step */}
+                <Route index element={<Navigate to="train" replace />} />
               </Route>
             </Route>
           </Route>
 
+          {/* Fallback */}
           <Route path="*" element={<CatchAllRedirect />} />
         </Routes>
       </Router>

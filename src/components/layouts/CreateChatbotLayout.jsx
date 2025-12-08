@@ -1,5 +1,11 @@
 // src/components/layouts/CreateChatbotLayout.jsx
-import React, { createContext, useCallback, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Outlet, useParams, useLocation, useNavigate } from "react-router-dom";
 import { Globe, Upload, Sparkles, Check, Bot, Pencil } from "lucide-react";
 import { getChatbotById, updateChatbot } from "../../api/chatbotAPI";
@@ -18,23 +24,40 @@ export default function CreateChatbotLayout() {
   const [isNameLoading, setIsNameLoading] = useState(false);
   const [nameError, setNameError] = useState("");
 
-  const steps = [
-    { id: 1, name: "Set up", icon: Globe, route: "website" },
-    { id: 2, name: "Train", icon: Upload, route: "upload" },
-    { id: 3, name: "Customize", icon: Sparkles, route: "customize" },
-  ];
+  // ✅ Steps depend on whether we are in "create" flow or "edit existing bot" flow
+  const steps = useMemo(
+    () =>
+      chatbotId
+        ? [
+            // /chatbots/:chatbotId/train
+            { id: 1, name: "Setup", icon: Globe, route: "train" },
+            // /chatbots/:chatbotId/customize
+            { id: 2, name: "Customize", icon: Upload, route: "customize" },
+            // /chatbots/:chatbotId/embed
+            { id: 3, name: "Embed Widget", icon: Sparkles, route: "embed" },
+          ]
+        : [
+            // /create-chatbot/website
+            { id: 1, name: "Setup", icon: Globe, route: "website" },
+            // /create-chatbot/customize
+            { id: 2, name: "Customize", icon: Upload, route: "customize" },
+            // /create-chatbot/embed
+            { id: 3, name: "Embed Widget", icon: Sparkles, route: "embed" },
+          ],
+    [chatbotId]
+  );
 
   // active step derived from current pathname (router-driven)
-  const [activeStep, setActiveStep] = useState(1);
+  const [activeStep, setActiveStep] = useState(steps[0].id);
 
-  // map pathname to step
+  // ✅ map pathname to step using the actual step.route
   useEffect(() => {
     const path = location.pathname.toLowerCase();
-    if (path.includes("/website")) setActiveStep(1);
-    else if (path.includes("/upload")) setActiveStep(2);
-    else if (path.includes("/customize")) setActiveStep(3);
-    else setActiveStep(1);
-  }, [location.pathname]);
+    const matched = steps.find((step) =>
+      path.includes(`/${step.route.toLowerCase()}`)
+    );
+    setActiveStep(matched ? matched.id : steps[0].id);
+  }, [location.pathname, steps]);
 
   const basePath = chatbotId ? `/chatbots/${chatbotId}` : "/create-chatbot";
 
@@ -51,7 +74,6 @@ export default function CreateChatbotLayout() {
     setNameError("");
     try {
       const data = await getChatbotById(chatbotId);
-      // API may return object; adjust if response shape differs
       if (data && data.name) {
         setChatbotName(data.name);
       } else if (data && data.chatbot && data.chatbot.name) {
@@ -71,9 +93,8 @@ export default function CreateChatbotLayout() {
 
   const handleNameChange = (e) => setChatbotName(e.target.value);
 
-  // Save name to server (PATCH)
   const saveChatbotName = async (newName) => {
-    if (!chatbotId) return; // nothing to save for unsaved/new bot
+    if (!chatbotId) return;
     const trimmed = (newName || "").trim();
     if (!trimmed) {
       setNameError("Name cannot be empty");
@@ -94,7 +115,6 @@ export default function CreateChatbotLayout() {
   };
 
   const handleNameBlur = () => {
-    // only save if name changed and we have an id
     if (!chatbotId) {
       setIsEditingName(false);
       if (!chatbotName.trim()) setChatbotName("Customer Support Bot");
@@ -126,16 +146,17 @@ export default function CreateChatbotLayout() {
                         if (e.key === "Enter") {
                           e.currentTarget.blur();
                         } else if (e.key === "Escape") {
-                          // cancel edit
                           setIsEditingName(false);
-                          fetchChatbot(); // revert to server name
+                          fetchChatbot();
                         }
                       }}
                       autoFocus
                       disabled={isNameSaving}
                       className="text-xl font-semibold text-gray-900 border-b-2 border-indigo-500 focus:outline-none bg-transparent px-1 -ml-1"
                     />
-                    {isNameSaving && <span className="text-sm text-gray-500">Saving...</span>}
+                    {isNameSaving && (
+                      <span className="text-sm text-gray-500">Saving...</span>
+                    )}
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 group">
@@ -146,8 +167,7 @@ export default function CreateChatbotLayout() {
                       onClick={() => {
                         setIsEditingName(true);
                         setTimeout(() => {
-                          // focus handled by autoFocus; fallback for accessibility
-                          const el = document.querySelector('input[autoFocus]');
+                          const el = document.querySelector("input[autoFocus]");
                           if (el) el.focus();
                         }, 50);
                       }}
@@ -158,19 +178,21 @@ export default function CreateChatbotLayout() {
                     </button>
                   </div>
                 )}
-                <p className="text-sm text-gray-500 mt-1 font-medium">Setup in progress</p>
+                <p className="text-sm text-gray-500 mt-1 font-medium">
+                  Setup in progress
+                </p>
 
-                {nameError && <p className="text-xs text-red-600 mt-2">{nameError}</p>}
+                {nameError && (
+                  <p className="text-xs text-red-600 mt-2">{nameError}</p>
+                )}
               </div>
             </div>
 
-            {/* Right: Steps (router-driven) */}
+            {/* Right: Steps */}
             <div className="flex items-center bg-gray-50 rounded-full border border-gray-200 px-1.5 py-1.5 shadow-inner">
               {steps.map((step, index) => {
                 const Icon = step.icon;
                 const isActive = activeStep === step.id;
-
-                // step considered completed if its id is less than active
                 const isCompleted = activeStep > step.id;
 
                 return (
@@ -194,7 +216,11 @@ export default function CreateChatbotLayout() {
                             : "bg-gray-200 text-gray-500"
                         }`}
                       >
-                        {isCompleted ? <Check size={13} strokeWidth={3} /> : <Icon size={13} strokeWidth={2.5} />}
+                        {isCompleted ? (
+                          <Check size={13} strokeWidth={3} />
+                        ) : (
+                          <Icon size={13} strokeWidth={2.5} />
+                        )}
                       </div>
                       <span className="whitespace-nowrap">{step.name}</span>
                     </button>
@@ -202,7 +228,9 @@ export default function CreateChatbotLayout() {
                     {index < steps.length - 1 && (
                       <div
                         className={`w-4 h-0.5 mx-1 rounded-full transition-colors duration-300 ${
-                          activeStep > step.id ? "bg-emerald-400" : "bg-gray-300"
+                          activeStep > step.id
+                            ? "bg-emerald-400"
+                            : "bg-gray-300"
                         }`}
                       />
                     )}
@@ -214,7 +242,6 @@ export default function CreateChatbotLayout() {
 
           {/* Step Content */}
           <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8">
-            {/* nested routes will render here; each step reads chatbotId via useParams() or ChatbotContext */}
             <Outlet />
           </div>
         </div>

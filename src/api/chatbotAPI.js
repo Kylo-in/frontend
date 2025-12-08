@@ -1,5 +1,5 @@
 // ==========================================================
-// File: src/api/chatbotAPI.js (UPDATED WITH TRAINING)
+// File: src/api/chatbotAPI.js (FINAL)
 // ==========================================================
 import kyloAPI from "./axiosClient";
 
@@ -44,7 +44,9 @@ export const getChatbotWebsite = async (chatbotId) => {
 
 // ✅ Get crawled pages for a chatbot with real-time status
 export const getCrawledPages = async (chatbotId) => {
-  const response = await kyloAPI.get(`/chatbots/chatbot/${chatbotId}/crawled-pages/`);
+  const response = await kyloAPI.get(
+    `/chatbots/chatbot/${chatbotId}/crawled-pages/`
+  );
   return response.data;
 };
 
@@ -56,18 +58,26 @@ export const deleteCrawledPage = async (pageId) => {
 
 // ✅ Get knowledge source progress
 export const getKnowledgeSourceProgress = async (sourceId) => {
-  const response = await kyloAPI.get(`/core/knowledge-sources/${sourceId}/progress/`);
+  const response = await kyloAPI.get(
+    `/core/knowledge-sources/${sourceId}/progress/`
+  );
   return response.data;
 };
 
 // ✅ Get crawled pages for a knowledge source (alternative endpoint)
 export const getCrawledPagesBySource = async (sourceId) => {
-  const response = await kyloAPI.get(`/knowledgebase/knowledge-sources/${sourceId}/pages/`);
+  const response = await kyloAPI.get(
+    `/knowledgebase/knowledge-sources/${sourceId}/pages/`
+  );
   return response.data;
 };
 
 // ✅ Chat (send message)
-export const sendChatMessage = async (chatbotId, message, conversationId = null) => {
+export const sendChatMessage = async (
+  chatbotId,
+  message,
+  conversationId = null
+) => {
   const response = await kyloAPI.post(`/chatbots/chatbot/${chatbotId}/chat/`, {
     message,
     conversation_id: conversationId,
@@ -76,18 +86,17 @@ export const sendChatMessage = async (chatbotId, message, conversationId = null)
 };
 
 // ========================================
-// 🆕 NEW: Training & Embedding Functions
+// 🆕 Training & Embedding Functions
 // ========================================
 
 /**
  * Train chatbot model (generate embeddings)
- * Creates an embedding job for the chatbot's knowledge source
- * @param {string} chatbotId - The chatbot ID
- * @returns {Promise<Object>} - Job details including job_id and progress_total
  */
 export const trainChatbotModel = async (chatbotId) => {
   try {
-    const response = await kyloAPI.post(`/chatbots/chatbot/${chatbotId}/train/`);
+    const response = await kyloAPI.post(
+      `/chatbots/chatbot/${chatbotId}/train/`
+    );
     return response.data;
   } catch (error) {
     console.error("❌ Train model API error:", error);
@@ -97,8 +106,6 @@ export const trainChatbotModel = async (chatbotId) => {
 
 /**
  * Check training/job status
- * @param {string} jobId - The job ID
- * @returns {Promise<Object>} - Job status details
  */
 export const getTrainingStatus = async (jobId) => {
   try {
@@ -112,12 +119,12 @@ export const getTrainingStatus = async (jobId) => {
 
 /**
  * Get all jobs for a specific knowledge source
- * @param {string} knowledgeSourceId - The knowledge source ID
- * @returns {Promise<Array>} - List of jobs
  */
 export const getKnowledgeSourceJobs = async (knowledgeSourceId) => {
   try {
-    const response = await kyloAPI.get(`/core/knowledge-sources/${knowledgeSourceId}/jobs/`);
+    const response = await kyloAPI.get(
+      `/core/knowledge-sources/${knowledgeSourceId}/jobs/`
+    );
     return response.data;
   } catch (error) {
     console.error("❌ Get knowledge source jobs error:", error);
@@ -127,8 +134,6 @@ export const getKnowledgeSourceJobs = async (knowledgeSourceId) => {
 
 /**
  * Cancel a running job
- * @param {string} jobId - The job ID to cancel
- * @returns {Promise<Object>} - Cancellation confirmation
  */
 export const cancelJob = async (jobId) => {
   try {
@@ -142,12 +147,13 @@ export const cancelJob = async (jobId) => {
 
 /**
  * Check if chatbot is ready (has embeddings)
- * @param {string} chatbotId - The chatbot ID
- * @returns {Promise<Object>} - Readiness status
+ * ⚠️ Requires a backend `/chatbot/<id>/readiness/` view.
  */
 export const checkChatbotReadiness = async (chatbotId) => {
   try {
-    const response = await kyloAPI.get(`/chatbots/chatbot/${chatbotId}/readiness/`);
+    const response = await kyloAPI.get(
+      `/chatbots/chatbot/${chatbotId}/readiness/`
+    );
     return response.data;
   } catch (error) {
     console.error("❌ Check chatbot readiness error:", error);
@@ -155,9 +161,68 @@ export const checkChatbotReadiness = async (chatbotId) => {
   }
 };
 
-
 // ✅ Update chatbot (partial update)
 export const updateChatbot = async (chatbotId, payload) => {
-  const response = await kyloAPI.patch(`/chatbots/chatbot/${chatbotId}/`, payload);
+  const response = await kyloAPI.patch(
+    `/chatbots/chatbot/${chatbotId}/`,
+    payload
+  );
+  return response.data;
+};
+
+// ========================================
+// 🆕 EMBED / WIDGET CONFIG ENDPOINTS
+// ========================================
+
+/**
+ * Get embed code + current widget configuration
+ * Backend: path("chatbots/<uuid:chatbot_id>/embed-code/", ...)
+ * Full URL: /api/v1/chatbots/chatbots/<id>/embed-code/
+ */
+export const getEmbedConfig = async (chatbotId) => {
+  const response = await kyloAPI.get(
+    `/chatbots/chatbots/${chatbotId}/embed-code/`
+  );
+  // { embed_code, react_example, preview_url, configuration, chatbot }
+  return response.data;
+};
+
+/**
+ * Update widget configuration (colors, texts, position, etc.)
+ * Backend: path("chatbots/<uuid:chatbot_id>/widget-config/", ...)
+ */
+export const updateWidgetConfig = async (chatbotId, config) => {
+  const response = await kyloAPI.post(
+    `/chatbots/chatbots/${chatbotId}/widget-config/`,
+    config
+  );
+  // { message, configuration }
+  return response.data;
+};
+
+/**
+ * Regenerate embed token (security reset)
+ * Backend: path("chatbots/<uuid:chatbot_id>/regenerate-token/", ...)
+ */
+export const regenerateEmbedToken = async (chatbotId) => {
+  const response = await kyloAPI.post(
+    `/chatbots/chatbots/${chatbotId}/regenerate-token/`
+  );
+  // { message, old_token, new_token, warning }
+  return response.data;
+};
+
+/**
+ * Enable / disable embedding
+ * Backend: path("chatbots/<uuid:chatbot_id>/toggle-embed/", ...)
+ */
+export const toggleEmbed = async (chatbotId, enabled) => {
+  const payload =
+    typeof enabled === "boolean" ? { enabled } : {}; // toggle if undefined
+  const response = await kyloAPI.post(
+    `/chatbots/chatbots/${chatbotId}/toggle-embed/`,
+    payload
+  );
+  // { message, is_embed_enabled }
   return response.data;
 };

@@ -134,7 +134,7 @@ export default function Step1Website({ onNext }) {
   return (
     <div className="w-full">
       <div
-        className={`w-full max-w-5xl mx-auto px-4 py-8 transition-all duration-700 ease-out ${
+        className={`w-full max-w-7xl mx-auto px-4 py-8 transition-all duration-700 ease-out ${
           isConfigured ? "flex flex-col items-start" : "flex flex-col items-center"
         }`}
       >

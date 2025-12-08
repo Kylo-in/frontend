@@ -79,7 +79,7 @@ export default function Chatbots() {
       console.log("✅ Chatbot created:", newChatbot);
 
       // ✅ Redirect to website setup step
-      navigate(`/chatbots/${newChatbot.id}/website`);
+      navigate(`/chatbots/${newChatbot.id}/train`);
     } catch (err) {
       console.error("❌ Failed to create chatbot:", err);
       setError(err.response?.data?.detail || "Failed to create chatbot");
