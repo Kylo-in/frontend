@@ -1,6 +1,4 @@
-// src/pages/dashboard/create-chatbot/step2/Step2Customize.jsx
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   getChatbotById,
@@ -15,6 +13,8 @@ import WidgetHeader from './components/WidgetHeader';
 import WidgetPreview from './components/WidgetPreview';
 
 const Step2Customize = () => {
+  console.log('🔄 Step2Customize render');
+  
   const { chatbotId } = useParams();
   const [chatbot, setChatbot] = useState(null);
   const [websiteData, setWebsiteData] = useState(null);
@@ -23,10 +23,8 @@ const Step2Customize = () => {
   const [embedEnabled, setEmbedEnabled] = useState(true);
   const [embedToken, setEmbedToken] = useState(null);
   
-  const apiBase =
-    import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
+  const apiBase = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
   const cleanBase = apiBase.replace(/\/$/, "");
-  const apiUrlObj = new URL(apiBase);
   const widgetJsUrl = `${cleanBase}/chatbots/widget/v1/widget.js`;
   
   const [config, setConfig] = useState({
@@ -41,6 +39,9 @@ const Step2Customize = () => {
     show_branding: true,
     theme: 'light',
   });
+
+  // Track if config update is from save operation
+  const isSavingRef = useRef(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -87,12 +88,32 @@ const Step2Customize = () => {
     }
   }, [chatbotId]);
 
+  /**
+   * Handle config changes for ALL fields
+   * BUT uses a callback pattern to avoid re-renders during typing
+   */
   const handleConfigChange = (key, value) => {
-    setConfig(prev => ({ ...prev, [key]: value }));
+    console.log(`🔧 handleConfigChange called: ${key} =`, value);
+    
+    setConfig(prev => {
+      // Create new object only if value actually changed
+      if (prev[key] === value) {
+        console.log(`⏭️ Skipping update - value unchanged for ${key}`);
+        return prev;
+      }
+      
+      console.log(`✅ Updating config.${key}:`, prev[key], '→', value);
+      return { ...prev, [key]: value };
+    });
   };
 
+  /**
+   * Handle save - updates ALL fields including text fields
+   */
   const handleSave = async () => {
     setSaving(true);
+    isSavingRef.current = true;
+
     try {
       await updateWidgetConfig(chatbotId, config);
       console.log('✅ Saved widget config:', config);
@@ -100,21 +121,24 @@ const Step2Customize = () => {
       console.error('Failed to save config:', error);
     } finally {
       setSaving(false);
+      isSavingRef.current = false;
     }
   };
 
+  // MOVE useMemo HERE - before any conditional returns!
+  const previewConfig = useMemo(() => ({
+    ...config,
+    token: embedToken,
+    widgetUrl: widgetJsUrl,
+    websiteUrl: websiteData?.base_url || chatbot?.base_url,
+  }), [config, embedToken, widgetJsUrl, websiteData, chatbot]);
+
+  // Conditional returns AFTER all hooks
   if (loading) return <WidgetLoading />;
 
   if (!chatbot?.has_embeddings && !websiteData?.has_embeddings) {
     return <TrainingRequired chatbotId={chatbotId} />;
   }
-
-  const previewConfig = {
-    ...config,
-    token: embedToken,
-    widgetUrl: widgetJsUrl,
-    websiteUrl: websiteData?.base_url || chatbot?.base_url,
-  };
 
   return (
     <div className="bg-gray-50">
@@ -125,7 +149,6 @@ const Step2Customize = () => {
         onToggleEmbed={() => setEmbedEnabled(prev => !prev)}
       />
 
-      {/* Full Width Widget Preview with embedded CustomizePanel */}
       <div className="w-full">
         <WidgetPreview 
           config={previewConfig}
