@@ -1,3 +1,7 @@
+// ============================================================================
+// Step2Customize.jsx - IMPROVED VERSION
+// ============================================================================
+
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -13,8 +17,6 @@ import WidgetHeader from './components/WidgetHeader';
 import WidgetPreview from './components/WidgetPreview';
 
 const Step2Customize = () => {
-  console.log('🔄 Step2Customize render');
-  
   const { chatbotId } = useParams();
   const [chatbot, setChatbot] = useState(null);
   const [websiteData, setWebsiteData] = useState(null);
@@ -22,6 +24,7 @@ const Step2Customize = () => {
   const [saving, setSaving] = useState(false);
   const [embedEnabled, setEmbedEnabled] = useState(true);
   const [embedToken, setEmbedToken] = useState(null);
+  const [error, setError] = useState(null);
   
   const apiBase = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
   const cleanBase = apiBase.replace(/\/$/, "");
@@ -40,18 +43,30 @@ const Step2Customize = () => {
     theme: 'light',
   });
 
-  // Track if config update is from save operation
+  // Track initialization to prevent config override after save
+  const hasInitializedRef = useRef(false);
   const isSavingRef = useRef(false);
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!chatbotId) {
+        setError('No chatbot ID provided');
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
+        setError(null);
 
-        const chatbotData = await getChatbotById(chatbotId);
-        const websiteResponse = await getChatbotWebsite(chatbotId);
-        const embedData = await getEmbedConfig(chatbotId);
+        // Use Promise.all for parallel requests
+        const [chatbotData, websiteResponse, embedData] = await Promise.all([
+          getChatbotById(chatbotId),
+          getChatbotWebsite(chatbotId),
+          getEmbedConfig(chatbotId)
+        ]);
 
+        // Merge chatbot data
         const mergedChatbot = {
           ...chatbotData,
           embed_token: embedData.chatbot.embed_token,
@@ -62,6 +77,7 @@ const Step2Customize = () => {
         setEmbedEnabled(embedData.chatbot.is_embed_enabled);
         setEmbedToken(embedData.chatbot.embed_token);
 
+        // Process website data
         if (Array.isArray(websiteResponse) && websiteResponse.length > 0) {
           const website = websiteResponse[0];
           setWebsiteData(website);
@@ -71,61 +87,70 @@ const Step2Customize = () => {
           }
         }
 
-        if (embedData.configuration) {
-          setConfig(prev => ({ ...prev, ...embedData.configuration }));
-        } else if (chatbotData.widget_config) {
-          setConfig(prev => ({ ...prev, ...chatbotData.widget_config }));
+        // Load configuration only on initial mount, never override user changes
+        if (!hasInitializedRef.current) {
+          const loadedConfig = embedData.configuration || chatbotData.widget_config || {};
+          setConfig(prev => ({ ...prev, ...loadedConfig }));
+          hasInitializedRef.current = true;
         }
       } catch (error) {
         console.error('Failed to fetch chatbot data:', error);
+        setError(error.message || 'Failed to load chatbot data');
       } finally {
         setLoading(false);
       }
     };
 
-    if (chatbotId) {
-      fetchData();
-    }
+    fetchData();
   }, [chatbotId]);
 
   /**
-   * Handle config changes for ALL fields
-   * BUT uses a callback pattern to avoid re-renders during typing
+   * Handle config changes - optimized to prevent unnecessary re-renders
+   * FIX: Skip updates during save operation to prevent race conditions
    */
   const handleConfigChange = (key, value) => {
-    console.log(`🔧 handleConfigChange called: ${key} =`, value);
+    // Skip update during save operation
+    if (isSavingRef.current) {
+      return;
+    }
     
     setConfig(prev => {
-      // Create new object only if value actually changed
+      // Only update if value actually changed
       if (prev[key] === value) {
-        console.log(`⏭️ Skipping update - value unchanged for ${key}`);
         return prev;
       }
       
-      console.log(`✅ Updating config.${key}:`, prev[key], '→', value);
       return { ...prev, [key]: value };
     });
   };
 
   /**
-   * Handle save - updates ALL fields including text fields
+   * Handle save with proper error handling and feedback
+   * FIX: Added error state management
    */
   const handleSave = async () => {
+    if (!chatbotId) {
+      console.error('Cannot save: No chatbot ID');
+      return;
+    }
+
     setSaving(true);
     isSavingRef.current = true;
 
     try {
       await updateWidgetConfig(chatbotId, config);
-      console.log('✅ Saved widget config:', config);
+      console.log('✅ Successfully saved widget config');
+      setError(null); // Clear any previous errors
     } catch (error) {
-      console.error('Failed to save config:', error);
+      console.error('❌ Failed to save config:', error);
+      setError('Failed to save configuration. Please try again.');
     } finally {
       setSaving(false);
       isSavingRef.current = false;
     }
   };
 
-  // MOVE useMemo HERE - before any conditional returns!
+  // Memoize preview config to prevent unnecessary re-renders
   const previewConfig = useMemo(() => ({
     ...config,
     token: embedToken,
@@ -133,15 +158,33 @@ const Step2Customize = () => {
     websiteUrl: websiteData?.base_url || chatbot?.base_url,
   }), [config, embedToken, widgetJsUrl, websiteData, chatbot]);
 
-  // Conditional returns AFTER all hooks
-  if (loading) return <WidgetLoading />;
+  // Conditional returns after all hooks
+  if (loading) {
+    return <WidgetLoading />;
+  }
+
+  if (error && !chatbot) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <p className="text-red-600 mb-4">{error}</p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!chatbot?.has_embeddings && !websiteData?.has_embeddings) {
     return <TrainingRequired chatbotId={chatbotId} />;
   }
 
   return (
-    <div className="bg-gray-50">
+    <div className="bg-gray-50 min-h-screen">
       <WidgetHeader
         chatbot={chatbot}
         websiteData={websiteData}
@@ -149,7 +192,13 @@ const Step2Customize = () => {
         onToggleEmbed={() => setEmbedEnabled(prev => !prev)}
       />
 
-      <div className="w-full">
+      {error && (
+        <div className="mx-4 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-sm">
+          {error}
+        </div>
+      )}
+
+      <div className="w-full p-4">
         <WidgetPreview 
           config={previewConfig}
           onConfigChange={handleConfigChange}
