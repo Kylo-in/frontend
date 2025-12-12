@@ -1,7 +1,8 @@
 // src/pages/dashboard/create-chatbot/step1/Step1Website.jsx
 
-import React from "react";
+import React, { useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useChatbotErrorHandler } from "../../../../hooks/useChatbotErrorHandler";
 import useWebsiteData from "./hooks/useWebsiteData";
 import useCrawlPolling from "./hooks/useCrawlPolling";
 import useTrainingJob from "./hooks/useTrainingJob";
@@ -17,9 +18,11 @@ import WebsitePagesList from "../../../../components/pages/dashboard/chatbot/Web
 export default function Step1Website({ onNext }) {
   const navigate = useNavigate();
   const { chatbotId } = useParams();
+  const { handleError } = useChatbotErrorHandler();
 
-  // Custom hooks for data management
-  // ✅ Initialize crawl polling hook first
+  // ✅ handleError is now stable from the hook, no need to memoize
+
+  // Initialize crawl polling hook first
   const {
     crawledPages,
     categorizedPages,
@@ -35,35 +38,40 @@ export default function Step1Website({ onNext }) {
     setCrawlStatus: setPollCrawlStatus,
   } = useCrawlPolling(chatbotId, false);
 
-  // ✅ Initialize website data hook with callback
+  // ✅ Memoize callback for when crawl is in progress
+  const handleCrawlInProgress = useCallback(() => {
+    console.log("🔄 Crawl in progress callback triggered");
+    if (!isPollingActive) {
+      startPolling();
+    }
+  }, [isPollingActive, startPolling]);
+
+  // ✅ Initialize website data hook with stable callbacks
   const {
     websiteData,
     loading,
     crawlStatus: initialCrawlStatus,
     hasEmbeddings,
     embeddedPagesCount,
+    activeJobId, // ✅ Get active job ID if exists
     fetchWebsiteData,
     setHasEmbeddings,
     setCrawlStatus: setWebsiteCrawlStatus,
-  } = useWebsiteData(chatbotId, () => {
-    // ✅ This callback runs when crawl is detected as in-progress
-    // It triggers polling and loads pages (handles page refresh case)
-    console.log("🔄 Crawl in progress callback triggered");
-    if (!isPollingActive) {
-      startPolling();
-    }
-  });
+  } = useWebsiteData(chatbotId, handleCrawlInProgress, handleError);
 
   // Unified crawl status (prefer poll status when polling is active)
   const crawlStatus = pollCrawlStatus || initialCrawlStatus;
 
+  // Training job hook
   const {
     startTraining,
     isTraining,
     progress: trainingProgress,
     message: trainingMessage,
     lastError: trainingError,
+    checkExistingJob, // ✅ New function to check for existing jobs
   } = useTrainingJob(chatbotId, async (status) => {
+    console.log("✅ Training completed successfully");
     setHasEmbeddings(true);
     await fetchWebsiteData();
     if (onNext) {
@@ -71,6 +79,25 @@ export default function Step1Website({ onNext }) {
     }
   });
 
+  // ✅ Memoize callback after website submission
+  const handleWebsiteSubmitted = useCallback(async () => {
+    console.log("🌐 Website submitted, refreshing data and starting polling");
+    await fetchWebsiteData();
+    startPolling();
+    setCrawledPages([]);
+    setCategorizedPages({});
+    setPollCrawlStatus("pending");
+    setWebsiteCrawlStatus("pending");
+  }, [
+    fetchWebsiteData,
+    startPolling,
+    setCrawledPages,
+    setCategorizedPages,
+    setPollCrawlStatus,
+    setWebsiteCrawlStatus,
+  ]);
+
+  // Website form hook
   const {
     url,
     setUrl,
@@ -80,36 +107,38 @@ export default function Step1Website({ onNext }) {
     isSubmitting,
     handleChange,
     handleSubmit,
-  } = useWebsiteForm(chatbotId, websiteData, async () => {
-    await fetchWebsiteData();
-    startPolling();
-    setCrawledPages([]);
-    setCategorizedPages({});
-    setPollCrawlStatus("pending");
-    setWebsiteCrawlStatus("pending");
-  });
+  } = useWebsiteForm(chatbotId, websiteData, handleWebsiteSubmitted);
 
   // Delete page handler
-  const handleDeletePage = async (pageId, pageUrl) => {
+  const handleDeletePage = useCallback(async (pageId, pageUrl) => {
     if (!window.confirm(`Delete this page?\n\n${pageUrl}`)) return;
+    
     try {
       const { deleteCrawledPage } = await import("../../../../api/chatbotAPI");
       await deleteCrawledPage(pageId);
       
-      setCrawledPages((prev) => {
-        const updated = prev.filter((p) => p.id !== pageId);
-        return updated;
-      });
+      setCrawledPages((prev) => prev.filter((p) => p.id !== pageId));
+      console.log(`✅ Deleted page: ${pageId}`);
     } catch (err) {
       console.error("❌ Failed to delete page:", err);
-      setError("Failed to delete page. Please try again.");
+      
+      // Check if it's a 404 error
+      if (!handleError(err)) {
+        setError("Failed to delete page. Please try again.");
+      }
     }
-  };
+  }, [setCrawledPages, handleError, setError]);
 
   // Next/Skip handler
-  const handleNextStep = () => {
-    if (onNext) onNext();
-  };
+  const handleNextStep = useCallback(() => {
+    console.log("➡️ Moving to next step");
+    if (onNext) {
+      onNext();
+    } else {
+      // Fallback navigation if onNext not provided
+      navigate(`/chatbots/${chatbotId}/customize`);
+    }
+  }, [onNext, navigate, chatbotId]);
 
   // Computed states for UI
   const isConfigured = !!websiteData || isSubmitting;
@@ -124,12 +153,78 @@ export default function Step1Website({ onNext }) {
   const isInputDisabled = isSubmitting || isTraining || (websiteData && isCrawling);
   const isAnyActionDisabled = isSubmitting || isTraining;
   const shouldShowPages = (isCrawlCompleted || isActivelyCrawling) && hasCrawledPages && !hasEmbeddings;
-
+  const canEditPages = !isTraining && !hasEmbeddings; // ✅ Disable editing during training or after completion
 
   // Set training error to main error state if exists
-  React.useEffect(() => {
-    if (trainingError) setError(trainingError);
+  useEffect(() => {
+    if (trainingError) {
+      setError(trainingError);
+    }
   }, [trainingError, setError]);
+
+  // ✅ Track if we've checked for training on initial load
+  const hasCheckedTrainingRef = useRef(false);
+  
+  // ✅ Check for existing training job when data first loads
+  useEffect(() => {
+    if (websiteData && !loading && !hasCheckedTrainingRef.current) {
+      hasCheckedTrainingRef.current = true;
+      
+      console.log("🔍 Checking for existing training jobs on mount...", {
+        activeJobId,
+        hasEmbeddings,
+        crawlStatus,
+        chatbotId
+      });
+      
+      // Priority 1: Check for active job ID from backend
+      if (activeJobId && !hasEmbeddings) {
+        console.log("🔄 Found active job ID from backend:", activeJobId);
+        checkExistingJob(activeJobId);
+        return;
+      }
+      
+      // Priority 2: Check sessionStorage for stored job ID
+      const storedJobId = sessionStorage.getItem(`training_job_${chatbotId}`);
+      console.log("📦 SessionStorage job ID:", storedJobId);
+      
+      if (storedJobId && !hasEmbeddings) {
+        console.log("🔄 Found stored job ID in sessionStorage:", storedJobId);
+        checkExistingJob(storedJobId);
+        return;
+      }
+      
+      console.log("ℹ️ No existing training job found");
+    }
+  }, [websiteData, loading, activeJobId, hasEmbeddings, crawlStatus, chatbotId, checkExistingJob]);
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (isPollingActive) {
+        console.log("🛑 Stopping polling on unmount");
+        stopPolling();
+      }
+    };
+  }, [isPollingActive, stopPolling]);
+
+  // Debug logging - Enhanced
+  useEffect(() => {
+    const storedJobId = sessionStorage.getItem(`training_job_${chatbotId}`);
+    console.log("📊 Step1Website State:", {
+      chatbotId,
+      websiteData: !!websiteData,
+      loading,
+      crawlStatus,
+      hasCrawledPages,
+      isPollingActive,
+      isTraining,
+      hasEmbeddings,
+      activeJobId,
+      storedJobId,
+      hasCheckedTraining: hasCheckedTrainingRef.current
+    });
+  }, [chatbotId, websiteData, loading, crawlStatus, hasCrawledPages, isPollingActive, isTraining, hasEmbeddings, activeJobId]);
 
   return (
     <div className="w-full">
@@ -167,12 +262,23 @@ export default function Step1Website({ onNext }) {
 
         {/* Training Progress */}
         {isTraining && trainingProgress >= 0 && (
-          <div className="w-full mt-4 animate-in fade-in duration-300">
+          <div className="w-full mt-4 space-y-3">
             <TrainingProgress
               progress={trainingProgress}
               message={trainingMessage}
               pagesCount={crawledPages.length}
             />
+            {/* ✅ Info card during training */}
+            <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 flex items-start gap-2 animate-in fade-in duration-300">
+              <div className="flex-shrink-0 mt-0.5">
+                <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                </svg>
+              </div>
+              <p className="text-xs text-blue-700 leading-relaxed">
+                Pages are locked during training. You can proceed to the next step once training completes.
+              </p>
+            </div>
           </div>
         )}
 
@@ -192,6 +298,7 @@ export default function Step1Website({ onNext }) {
               handleDeletePage={handleDeletePage}
               loadingPages={loadingPages}
               crawlStatus={crawlStatus}
+              disabled={!canEditPages} // ✅ Pass disabled state
             />
           </div>
         )}

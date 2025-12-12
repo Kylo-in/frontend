@@ -3,10 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Code, Copy, Check, AlertCircle, Loader2, Sparkles, Rocket, Lock, Zap } from 'lucide-react';
-import { getChatbotById, getEmbedConfig } from '../../../../api/chatbotAPI';
+import { getChatbotById, getEmbedConfig, getChatbotWebsite } from '../../../../api/chatbotAPI';
+import { useChatbotErrorHandler } from '../../../../hooks/useChatbotErrorHandler';
 
 const Step3EmbedWidget = () => {
   const { chatbotId } = useParams();
+  const { handleError } = useChatbotErrorHandler();
+  
   const [chatbot, setChatbot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -27,7 +30,6 @@ const Step3EmbedWidget = () => {
 
       try {
         setLoading(true);
-        const { getChatbotWebsite } = await import('../../../../api/chatbotAPI');
         
         const [chatbotData, embedData, websiteResponse] = await Promise.all([
           getChatbotById(chatbotId),
@@ -50,14 +52,19 @@ const Step3EmbedWidget = () => {
         setChatbot(mergedChatbot);
         setError(null);
       } catch (err) {
-        setError(err.message || 'Failed to load chatbot data');
+        console.error('Failed to fetch chatbot data:', err);
+        
+        // Check if it's a 404 error
+        if (!handleError(err)) {
+          setError(err.message || 'Failed to load chatbot data');
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [chatbotId]);
+  }, [chatbotId, handleError]);
 
   const platforms = [
     {

@@ -85,13 +85,13 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
           <img
             src={logo}
             alt="Kylo Logo"
-            className="h-8 w-auto object-contain hidden md:block"
+            className="h-12 w-auto object-contain hidden md:block"
           />
         </div>
 
         {/* === Center Section (only on mobile) === */}
         <div className="absolute left-1/2 transform -translate-x-1/2 md:hidden">
-          <img src={logo} alt="Kylo Logo" className="h-7 w-auto object-contain" />
+          <img src={logo} alt="Kylo Logo" className="h-8 w-auto object-contain" />
         </div>
 
         {/* === Right Section === */}

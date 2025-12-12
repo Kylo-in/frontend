@@ -1,6 +1,4 @@
-// ============================================================================
-// Step2Customize.jsx - IMPROVED VERSION
-// ============================================================================
+// src/pages/dashboard/create-chatbot/step2/Step2Customize.jsx
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
@@ -10,6 +8,7 @@ import {
   getEmbedConfig,
   updateWidgetConfig,
 } from '../../../../api/chatbotAPI';
+import { useChatbotErrorHandler } from '../../../../hooks/useChatbotErrorHandler';
 
 import WidgetLoading from './components/WidgetLoading';
 import TrainingRequired from './components/TrainingRequired';
@@ -18,6 +17,8 @@ import WidgetPreview from './components/WidgetPreview';
 
 const Step2Customize = () => {
   const { chatbotId } = useParams();
+  const { handleError } = useChatbotErrorHandler();
+  
   const [chatbot, setChatbot] = useState(null);
   const [websiteData, setWebsiteData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -95,18 +96,22 @@ const Step2Customize = () => {
         }
       } catch (error) {
         console.error('Failed to fetch chatbot data:', error);
-        setError(error.message || 'Failed to load chatbot data');
+        
+        // Check if it's a 404 error
+        if (!handleError(error)) {
+          setError(error.message || 'Failed to load chatbot data');
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [chatbotId]);
+  }, [chatbotId, handleError]);
 
   /**
    * Handle config changes - optimized to prevent unnecessary re-renders
-   * FIX: Skip updates during save operation to prevent race conditions
+   * Skip updates during save operation to prevent race conditions
    */
   const handleConfigChange = (key, value) => {
     // Skip update during save operation
@@ -126,7 +131,6 @@ const Step2Customize = () => {
 
   /**
    * Handle save with proper error handling and feedback
-   * FIX: Added error state management
    */
   const handleSave = async () => {
     if (!chatbotId) {
@@ -140,10 +144,14 @@ const Step2Customize = () => {
     try {
       await updateWidgetConfig(chatbotId, config);
       console.log('✅ Successfully saved widget config');
-      setError(null); // Clear any previous errors
+      setError(null);
     } catch (error) {
       console.error('❌ Failed to save config:', error);
-      setError('Failed to save configuration. Please try again.');
+      
+      // Check if it's a 404 error
+      if (!handleError(error)) {
+        setError('Failed to save configuration. Please try again.');
+      }
     } finally {
       setSaving(false);
       isSavingRef.current = false;
