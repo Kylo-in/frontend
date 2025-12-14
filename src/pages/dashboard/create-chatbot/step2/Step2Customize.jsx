@@ -8,7 +8,7 @@ import {
   getEmbedConfig,
   updateWidgetConfig,
   fetchAvailableAvatars,
-  assignAvatarToChatbot, // ✅ FIX: Import avatar assignment API
+  assignAvatarToChatbot,
 } from '../../../../api/chatbotAPI';
 import { useChatbotErrorHandler } from '../../../../hooks/useChatbotErrorHandler';
 
@@ -33,16 +33,17 @@ const Step2Customize = () => {
   const [availableAvatars, setAvailableAvatars] = useState([]);
   const [loadingAvatars, setLoadingAvatars] = useState(true);
   const [currentAvatarId, setCurrentAvatarId] = useState(null);
-  const [initialAvatarId, setInitialAvatarId] = useState(null); // ✅ FIX: Track initial avatar
+  const [initialAvatarId, setInitialAvatarId] = useState(null);
   
   const apiBase = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
   const cleanBase = apiBase.replace(/\/$/, "");
   const widgetJsUrl = `${cleanBase}/chatbots/widget/v1/widget.js`;
   
+  // ✅ FIXED: Proper default config with secondary_color
   const [config, setConfig] = useState({
     position: 'bottom-right',
     primary_color: '#0066FF',
-    button_color: '#0066FF',
+    secondary_color: '#0066FF',  // ✅ Must be present
     header_text_color: '#FFFFFF',
     welcome_message: 'Hi! How can I help you today?',
     placeholder: 'Type your message...',
@@ -103,11 +104,11 @@ const Step2Customize = () => {
         setEmbedEnabled(embedData.chatbot.is_embed_enabled);
         setEmbedToken(embedData.chatbot.embed_token);
 
-        // ✅ FIX: Extract and set both current and initial avatar ID
+        // Extract and set both current and initial avatar ID
         if (chatbotData.avatar && chatbotData.avatar.id) {
           console.log('✅ Current avatar ID:', chatbotData.avatar.id);
           setCurrentAvatarId(chatbotData.avatar.id);
-          setInitialAvatarId(chatbotData.avatar.id); // Track initial
+          setInitialAvatarId(chatbotData.avatar.id);
         }
 
         if (Array.isArray(websiteResponse) && websiteResponse.length > 0) {
@@ -122,20 +123,44 @@ const Step2Customize = () => {
         if (!hasInitializedRef.current) {
           const loadedConfig = embedData.configuration || chatbotData.widget_config || {};
           
+          console.log('🔍 Raw loaded config:', loadedConfig);
+          
           // Set bot_avatar from chatbot's avatar if not in config
           if (!loadedConfig.bot_avatar && chatbotData.avatar_url) {
             loadedConfig.bot_avatar = chatbotData.avatar_url;
           }
 
-          // ✅ FIX: Set avatar_id from chatbot data
+          // Set avatar_id from chatbot data
           if (chatbotData.avatar && chatbotData.avatar.id) {
             loadedConfig.avatar_id = chatbotData.avatar.id;
           }
+
+          // ✅ MIGRATION: Handle old button_color to new secondary_color
+          if (loadedConfig.button_color && !loadedConfig.secondary_color) {
+            loadedConfig.secondary_color = loadedConfig.button_color;
+            delete loadedConfig.button_color;
+            console.log('🔄 Migrated button_color to secondary_color:', loadedConfig.secondary_color);
+          }
           
-          setConfig(prev => ({ ...prev, ...loadedConfig }));
+          // ✅ ENSURE secondary_color exists (fallback to primary_color)
+          if (!loadedConfig.secondary_color && loadedConfig.primary_color) {
+            loadedConfig.secondary_color = loadedConfig.primary_color;
+            console.log('🔄 Set secondary_color from primary_color:', loadedConfig.secondary_color);
+          }
+          
+          // ✅ Final fallback to default
+          if (!loadedConfig.secondary_color) {
+            loadedConfig.secondary_color = '#0066FF';
+            console.log('🔄 Set secondary_color to default: #0066FF');
+          }
+          
+          setConfig(prev => {
+            const newConfig = { ...prev, ...loadedConfig };
+            console.log('✅ Final initialized config:', newConfig);
+            return newConfig;
+          });
+          
           hasInitializedRef.current = true;
-          
-          console.log('✅ Initial config loaded:', loadedConfig);
         }
       } catch (error) {
         console.error('Failed to fetch chatbot data:', error);
@@ -153,7 +178,7 @@ const Step2Customize = () => {
 
   /**
    * Handle config changes
-   * ✅ FIX: Handle avatar selection and update preview immediately
+   * Handle avatar selection and update preview immediately
    */
   const handleConfigChange = (key, value) => {
     if (isSavingRef.current) {
@@ -162,7 +187,7 @@ const Step2Customize = () => {
     
     console.log(`🔧 Config change: ${key} = ${value}`);
     
-    // ✅ FIX: When avatar_id changes, also update bot_avatar URL for preview
+    // When avatar_id changes, also update bot_avatar URL for preview
     if (key === 'avatar_id') {
       setCurrentAvatarId(value);
       
@@ -173,9 +198,9 @@ const Step2Customize = () => {
         setConfig(prev => ({
           ...prev,
           avatar_id: value,
-          bot_avatar: selectedAvatar.image_url, // ✅ Update URL for preview
+          bot_avatar: selectedAvatar.image_url,
         }));
-        return; // Early return to avoid duplicate setConfig
+        return;
       }
     }
     
@@ -184,13 +209,15 @@ const Step2Customize = () => {
         return prev;
       }
       
-      return { ...prev, [key]: value };
+      const newConfig = { ...prev, [key]: value };
+      console.log(`✅ Config updated - ${key}:`, value);
+      return newConfig;
     });
   };
 
   /**
    * Handle save
-   * ✅ FIX: Save avatar via separate API call + widget config
+   * Save avatar via separate API call + widget config
    */
   const handleSave = async () => {
     if (!chatbotId) {
@@ -202,27 +229,37 @@ const Step2Customize = () => {
     isSavingRef.current = true;
 
     try {
-      // ✅ FIX 1: Save avatar assignment if changed
+      // Save avatar assignment if changed
       if (config.avatar_id && config.avatar_id !== initialAvatarId) {
         console.log('💾 Saving avatar assignment:', config.avatar_id);
         await assignAvatarToChatbot(chatbotId, config.avatar_id);
-        setInitialAvatarId(config.avatar_id); // Update initial to prevent re-saving
+        setInitialAvatarId(config.avatar_id);
         console.log('✅ Avatar assigned successfully');
       }
       
-      // ✅ FIX 2: Save widget config (includes avatar_id for future reference)
-      const configToSave = { ...config };
-      console.log('💾 Saving widget config:', configToSave);
-      await updateWidgetConfig(chatbotId, configToSave);
+      // ✅ FIXED: Ensure secondary_color is included in save
+      const configToSave = { 
+        ...config,
+        // Ensure secondary_color is always present
+        secondary_color: config.secondary_color || config.primary_color || '#0066FF'
+      };
       
+      // ✅ CLEANUP: Remove old button_color if it exists
+      if (configToSave.button_color) {
+        delete configToSave.button_color;
+      }
+      
+      console.log('💾 Saving widget config:', configToSave);
+      
+      const response = await updateWidgetConfig(chatbotId, configToSave);
+      
+      console.log('✅ Save response:', response);
       console.log('✅ Successfully saved all changes');
       setError(null);
       
-      // ✅ Show success message (optional)
-      // You can add a toast notification here
-      
     } catch (error) {
       console.error('❌ Failed to save config:', error);
+      console.error('❌ Error details:', error.response?.data);
       
       if (!handleError(error)) {
         setError('Failed to save configuration. Please try again.');

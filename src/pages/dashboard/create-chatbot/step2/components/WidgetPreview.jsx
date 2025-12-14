@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ExternalLink, Globe } from 'lucide-react';
 import CustomizePanel from './CustomizePanel';
 
@@ -66,20 +66,13 @@ const WidgetPreview = ({
   loadingAvatars = false,
   currentAvatarId = null
 }) => {
-  console.log('🔄 WidgetPreview render', { 
-    'config.bot_name': config.bot_name, 
-    'config.bot_avatar': config.bot_avatar,
-    'config.avatar_id': config.avatar_id,
-    currentAvatarId 
-  });
-  
   const iframeRef = useRef(null);
   const panelWrapperRef = useRef(null);
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [error, setError] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
-  const handleTogglePanel = React.useCallback(() => {
+  const handleTogglePanel = useCallback(() => {
     setIsPanelOpen(prev => !prev);
   }, []);
 
@@ -142,14 +135,41 @@ const WidgetPreview = ({
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
-  const lastSentRef = useRef(null);
-  const pendingRef = useRef(null);
+  // Send config updates to widget
+  const sendConfigToWidget = useCallback((customizableConfig) => {
+    const payload = {
+      type: 'kylo_update_config',
+      config: customizableConfig,
+      source: 'kylo-dashboard'
+    };
 
-  const postPreviewConfig = (partialKey, value) => {
+    const iframe = iframeRef.current;
+    
+    console.log('📡 Sending config to widget:', customizableConfig);
+    
+    try {
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage(payload, '*');
+      }
+    } catch (e) {
+      console.warn('postMessage to iframe failed', e);
+    }
+    
+    try {
+      window.postMessage(payload, '*');
+    } catch (e) {
+      console.warn('window.postMessage failed', e);
+    }
+  }, []);
+
+  // Handle preview changes (real-time updates)
+  const handlePreviewChange = useCallback((key, value) => {
+    console.log(`📡 Preview change: ${key} =`, value);
+    
     const customizableConfig = {
       bot_avatar: config.bot_avatar,
       bot_name: config.bot_name,
-      button_color: config.button_color,
+      secondary_color: config.secondary_color || config.primary_color,
       header_text_color: config.header_text_color,
       placeholder: config.placeholder,
       position: config.position,
@@ -157,93 +177,40 @@ const WidgetPreview = ({
       show_branding: config.show_branding,
       theme: config.theme,
       welcome_message: config.welcome_message,
-      // ✅ FIX: Include avatar_id in preview updates
       avatar_id: config.avatar_id,
     };
 
-    if (partialKey) {
-      customizableConfig[partialKey] = value;
+    if (key) {
+      customizableConfig[key] = value;
     }
 
-    const payload = {
-      type: 'kylo_update_config',
-      config: customizableConfig,
-      source: 'kylo-dashboard'
-    };
+    sendConfigToWidget(customizableConfig);
+  }, [config, sendConfigToWidget]);
 
-    try {
-      if (lastSentRef.current && JSON.stringify(lastSentRef.current) === JSON.stringify(payload)) {
-        return;
-      }
-    } catch (e) {}
-
-    lastSentRef.current = payload;
-
-    if (pendingRef.current) clearTimeout(pendingRef.current);
-    
-    pendingRef.current = setTimeout(() => {
-      const iframe = iframeRef.current;
-      
-      console.log('📡 Sending config to iframe:', customizableConfig);
-      
-      try {
-        if (iframe && iframe.contentWindow) {
-          iframe.contentWindow.postMessage(payload, '*');
-        }
-      } catch (e) {
-        console.warn('postMessage to iframe failed', e);
-      }
-      
-      try {
-        window.postMessage(payload, '*');
-      } catch (e) {
-        console.warn('window.postMessage failed', e);
-      }
-      
-      pendingRef.current = null;
-    }, 120);
-  };
-
-  const handlePreviewChange = React.useCallback((key, value) => {
-    console.log(`📡 Preview change: ${key} =`, value);
-    postPreviewConfig(key, value);
-  }, []);
-
+  // Sync full config when it changes
   useEffect(() => {
-    const payload = {
-      type: 'kylo_update_config',
-      config: {
-        bot_avatar: config.bot_avatar,
-        bot_name: config.bot_name,
-        button_color: config.button_color,
-        header_text_color: config.header_text_color,
-        placeholder: config.placeholder,
-        position: config.position,
-        primary_color: config.primary_color,
-        show_branding: config.show_branding,
-        theme: config.theme,
-        welcome_message: config.welcome_message,
-        // ✅ FIX: Include avatar_id
-        avatar_id: config.avatar_id,
-      },
-      source: 'kylo-dashboard'
+    if (!scriptLoaded) return;
+
+    const customizableConfig = {
+      bot_avatar: config.bot_avatar,
+      bot_name: config.bot_name,
+      secondary_color: config.secondary_color || config.primary_color,
+      header_text_color: config.header_text_color,
+      placeholder: config.placeholder,
+      position: config.position,
+      primary_color: config.primary_color,
+      show_branding: config.show_branding,
+      theme: config.theme,
+      welcome_message: config.welcome_message,
+      avatar_id: config.avatar_id,
     };
 
-    const iframe = iframeRef.current;
-    
-    try {
-      if (iframe && iframe.contentWindow) {
-        iframe.contentWindow.postMessage(payload, '*');
-      }
-    } catch (e) {}
-    
-    try {
-      window.postMessage(payload, '*');
-    } catch (e) {}
+    sendConfigToWidget(customizableConfig);
   }, [
+    scriptLoaded,
     config.bot_avatar,
     config.bot_name,
-    config.button_color,
+    config.secondary_color,
     config.header_text_color,
     config.placeholder,
     config.position,
@@ -251,15 +218,14 @@ const WidgetPreview = ({
     config.show_branding,
     config.theme,
     config.welcome_message,
-    config.avatar_id, // ✅ FIX: Added dependency
+    config.avatar_id,
+    sendConfigToWidget
   ]);
 
-  const websiteUrl = config.websiteUrl;
-
-  const stableConfig = React.useMemo(() => ({
+  const stableConfig = useMemo(() => ({
     bot_avatar: config.bot_avatar,
     bot_name: config.bot_name,
-    button_color: config.button_color,
+    secondary_color: config.secondary_color || config.primary_color,
     header_text_color: config.header_text_color,
     placeholder: config.placeholder,
     position: config.position,
@@ -267,11 +233,11 @@ const WidgetPreview = ({
     show_branding: config.show_branding,
     theme: config.theme,
     welcome_message: config.welcome_message,
-    avatar_id: config.avatar_id, // ✅ FIX: Include in stable config
+    avatar_id: config.avatar_id,
   }), [
     config.bot_avatar,
     config.bot_name,
-    config.button_color,
+    config.secondary_color,
     config.header_text_color,
     config.placeholder,
     config.position,
@@ -279,7 +245,7 @@ const WidgetPreview = ({
     config.show_branding,
     config.theme,
     config.welcome_message,
-    config.avatar_id, // ✅ FIX: Added dependency
+    config.avatar_id,
   ]);
 
   return (
@@ -288,10 +254,10 @@ const WidgetPreview = ({
         <div>
           <h3 className="text-sm font-semibold text-gray-900">Live Preview</h3>
           <p className="text-xs text-gray-500 flex items-center gap-1">
-            {websiteUrl ? (
+            {config.websiteUrl ? (
               <>
                 <Globe className="w-3 h-3" />
-                {websiteUrl}
+                {config.websiteUrl}
               </>
             ) : (
               '✨ Real-time preview - changes apply instantly'
@@ -300,9 +266,9 @@ const WidgetPreview = ({
         </div>
         
         <div className="flex items-center gap-2">
-          {websiteUrl && (
+          {config.websiteUrl && (
             <button
-              onClick={() => window.open(websiteUrl, '_blank')}
+              onClick={() => window.open(config.websiteUrl, '_blank')}
               className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-blue-700 bg-blue-50 rounded"
               title="Open website in new tab"
             >
@@ -360,7 +326,7 @@ const WidgetPreview = ({
         </div>
       </div>
 
-      {!websiteUrl && (
+      {!config.websiteUrl && (
         <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
           <p className="text-xs text-blue-800">
             <strong>💡 Live Preview:</strong> Changes here only preview the widget. Click &quot;Save to Database&quot; to persist changes.

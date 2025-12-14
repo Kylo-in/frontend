@@ -154,6 +154,16 @@ const CustomizePanel = ({
     }
   }, [onConfigChange, onPreviewChange]);
   
+  // ✅ NEW: Handle color change with instant preview
+  const handleColorChange = useCallback((colorType, color) => {
+    if (onConfigChange) {
+      onConfigChange(colorType, color);
+      if (onPreviewChange) {
+        onPreviewChange(colorType, color);
+      }
+    }
+  }, [onConfigChange, onPreviewChange]);
+  
   const Section = useMemo(() => {
     const SectionComponent = React.memo(({ id, icon: Icon, title, children }) => {
       const isExpanded = expandedSection === id;
@@ -384,7 +394,7 @@ const CustomizePanel = ({
           </div>
         </Section>
         
-        {/* Appearance Section */}
+        {/* Appearance Section - ✅ UPDATED WITH SECONDARY COLOR */}
         <Section id="appearance" title="Appearance" icon={AppearanceIcon}>
           <div className="space-y-4">
             <div>
@@ -402,26 +412,67 @@ const CustomizePanel = ({
               />
             </div>
             
+            {/* Primary Color */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Primary Color
               </label>
-              <div className="flex gap-2">
+              <div className="flex gap-2 mb-2">
                 {['#2563eb', '#7c3aed', '#059669', '#dc2626'].map((color) => (
                   <button
                     key={color}
                     type="button"
-                    className="w-8 h-8 rounded-full border-2 border-gray-200"
+                    className={`w-10 h-10 rounded-lg border-2 transition-all ${
+                      config.primary_color === color 
+                        ? 'border-gray-800 ring-2 ring-offset-1 ring-gray-400' 
+                        : 'border-gray-200 hover:border-gray-400'
+                    }`}
                     style={{ backgroundColor: color }}
-                    onClick={() => {
-                      if (onConfigChange) {
-                        onConfigChange('primary_color', color);
-                        if (onPreviewChange) onPreviewChange('primary_color', color);
-                      }
-                    }}
+                    onClick={() => handleColorChange('primary_color', color)}
+                    title={color}
                   />
                 ))}
+                <input
+                  type="color"
+                  value={config.primary_color || '#2563eb'}
+                  onChange={(e) => handleColorChange('primary_color', e.target.value)}
+                  className="w-10 h-10 rounded-lg border-2 border-gray-200 cursor-pointer"
+                  title="Custom color"
+                />
               </div>
+              <p className="text-xs text-gray-500">Header and main accent color</p>
+            </div>
+            
+            {/* ✅ NEW: Secondary Color */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Secondary Color
+                <span className="text-xs text-gray-500 ml-1 font-normal">(Button/Accent)</span>
+              </label>
+              <div className="flex gap-2 mb-2">
+                {['#2563eb', '#7c3aed', '#059669', '#dc2626'].map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={`w-10 h-10 rounded-lg border-2 transition-all ${
+                      config.secondary_color === color 
+                        ? 'border-gray-800 ring-2 ring-offset-1 ring-gray-400' 
+                        : 'border-gray-200 hover:border-gray-400'
+                    }`}
+                    style={{ backgroundColor: color }}
+                    onClick={() => handleColorChange('secondary_color', color)}
+                    title={color}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={config.secondary_color || config.primary_color || '#2563eb'}
+                  onChange={(e) => handleColorChange('secondary_color', e.target.value)}
+                  className="w-10 h-10 rounded-lg border-2 border-gray-200 cursor-pointer"
+                  title="Custom color"
+                />
+              </div>
+              <p className="text-xs text-gray-500">Chat button and interactive elements</p>
             </div>
           </div>
         </Section>
