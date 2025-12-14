@@ -2,15 +2,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ExternalLink, Globe } from 'lucide-react';
 import CustomizePanel from './CustomizePanel';
 
-/**
- * WidgetPreview Component
- * 
- * Features:
- * - iframe-based preview with real-time config updates
- * - Message passing between dashboard and widget
- * - Dynamic panel positioning based on widget position
- */
-
 const makeIframeHtml = ({ widgetJsUrl, token, websiteUrl }) => {
   const scriptUrl = widgetJsUrl || '';
   const tokenEscaped = (token || '').replace(/'/g, "\\'");
@@ -66,8 +57,21 @@ const makeIframeHtml = ({ widgetJsUrl, token, websiteUrl }) => {
 </html>`;
 };
 
-const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
-  console.log('🔄 WidgetPreview render', { 'config.bot_name': config.bot_name });
+const WidgetPreview = ({ 
+  config = {}, 
+  onConfigChange, 
+  onSave, 
+  saving,
+  availableAvatars = [],
+  loadingAvatars = false,
+  currentAvatarId = null
+}) => {
+  console.log('🔄 WidgetPreview render', { 
+    'config.bot_name': config.bot_name, 
+    'config.bot_avatar': config.bot_avatar,
+    'config.avatar_id': config.avatar_id,
+    currentAvatarId 
+  });
   
   const iframeRef = useRef(null);
   const panelWrapperRef = useRef(null);
@@ -103,7 +107,7 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
     }
   }, [config.position]);
 
-  // Update iframe srcdoc when HTML changes
+  // Update iframe srcdoc
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
@@ -138,14 +142,9 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
-  // Track last sent payload to avoid duplicates
   const lastSentRef = useRef(null);
   const pendingRef = useRef(null);
 
-  /**
-   * Post preview config to iframe
-   * This is debounced to avoid excessive message passing
-   */
   const postPreviewConfig = (partialKey, value) => {
     const customizableConfig = {
       bot_avatar: config.bot_avatar,
@@ -158,9 +157,10 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
       show_branding: config.show_branding,
       theme: config.theme,
       welcome_message: config.welcome_message,
+      // ✅ FIX: Include avatar_id in preview updates
+      avatar_id: config.avatar_id,
     };
 
-    // Apply partial update if provided
     if (partialKey) {
       customizableConfig[partialKey] = value;
     }
@@ -171,7 +171,6 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
       source: 'kylo-dashboard'
     };
 
-    // Avoid sending duplicate payloads
     try {
       if (lastSentRef.current && JSON.stringify(lastSentRef.current) === JSON.stringify(payload)) {
         return;
@@ -180,11 +179,12 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
 
     lastSentRef.current = payload;
 
-    // Debounce the message posting
     if (pendingRef.current) clearTimeout(pendingRef.current);
     
     pendingRef.current = setTimeout(() => {
       const iframe = iframeRef.current;
+      
+      console.log('📡 Sending config to iframe:', customizableConfig);
       
       try {
         if (iframe && iframe.contentWindow) {
@@ -204,19 +204,11 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
     }, 120);
   };
 
-  /**
-   * Handle preview changes from CustomizePanel
-   * This only updates the preview, doesn't save to DB
-   * Memoized to prevent unnecessary re-creations
-   */
   const handlePreviewChange = React.useCallback((key, value) => {
+    console.log(`📡 Preview change: ${key} =`, value);
     postPreviewConfig(key, value);
-  }, []); // postPreviewConfig uses refs, so no dependencies needed
+  }, []);
 
-  /**
-   * Forward full config to iframe whenever config changes
-   * This ensures the widget stays in sync with the dashboard
-   */
   useEffect(() => {
     const payload = {
       type: 'kylo_update_config',
@@ -231,6 +223,8 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
         show_branding: config.show_branding,
         theme: config.theme,
         welcome_message: config.welcome_message,
+        // ✅ FIX: Include avatar_id
+        avatar_id: config.avatar_id,
       },
       source: 'kylo-dashboard'
     };
@@ -256,12 +250,12 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
     config.primary_color,
     config.show_branding,
     config.theme,
-    config.welcome_message
+    config.welcome_message,
+    config.avatar_id, // ✅ FIX: Added dependency
   ]);
 
   const websiteUrl = config.websiteUrl;
 
-  // Memoize the config to prevent unnecessary re-renders of CustomizePanel
   const stableConfig = React.useMemo(() => ({
     bot_avatar: config.bot_avatar,
     bot_name: config.bot_name,
@@ -273,6 +267,7 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
     show_branding: config.show_branding,
     theme: config.theme,
     welcome_message: config.welcome_message,
+    avatar_id: config.avatar_id, // ✅ FIX: Include in stable config
   }), [
     config.bot_avatar,
     config.bot_name,
@@ -284,11 +279,11 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
     config.show_branding,
     config.theme,
     config.welcome_message,
+    config.avatar_id, // ✅ FIX: Added dependency
   ]);
 
   return (
     <div className="bg-gray-50 rounded-2xl border border-gray-200 p-4 lg:p-5">
-      {/* Preview Header */}
       <div className="flex items-center justify-between mb-3">
         <div>
           <h3 className="text-sm font-semibold text-gray-900">Live Preview</h3>
@@ -330,7 +325,6 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
         </div>
       </div>
 
-      {/* Preview Container */}
       <div className="relative bg-white rounded-xl border border-gray-200 overflow-visible" style={{ height: '600px' }}>
         <div className="absolute inset-0 overflow-hidden rounded-xl">
           <iframe
@@ -341,7 +335,6 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
           />
         </div>
 
-        {/* Customize Panel Overlay */}
         <div
           ref={panelWrapperRef}
           className="absolute"
@@ -360,11 +353,13 @@ const WidgetPreview = ({ config = {}, onConfigChange, onSave, saving }) => {
             saving={saving}
             isOpen={isPanelOpen}
             onToggle={handleTogglePanel}
+            availableAvatars={availableAvatars}
+            loadingAvatars={loadingAvatars}
+            currentAvatarId={currentAvatarId}
           />
         </div>
       </div>
 
-      {/* Info Banner */}
       {!websiteUrl && (
         <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
           <p className="text-xs text-blue-800">

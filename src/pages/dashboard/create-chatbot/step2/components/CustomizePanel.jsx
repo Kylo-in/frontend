@@ -1,36 +1,49 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 
-const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, saving, isOpen, onToggle }) => {
-  console.log('🔄 CustomizePanel render', { isOpen, 'config.bot_name': config.bot_name });
+const CustomizePanel = ({ 
+  config = {}, 
+  onConfigChange, 
+  onPreviewChange, 
+  onSave, 
+  saving, 
+  isOpen, 
+  onToggle,
+  availableAvatars = [],
+  loadingAvatars = false,
+  currentAvatarId = null
+}) => {
+  console.log('🔄 CustomizePanel render', { 
+    isOpen, 
+    'config.bot_name': config.bot_name,
+    'availableAvatars.length': availableAvatars.length,
+    'availableAvatars': availableAvatars,
+    currentAvatarId 
+  });
   
-  const [expandedSection, setExpandedSection] = useState('appearance');
+  const [expandedSection, setExpandedSection] = useState('avatar');
+  const [imageErrors, setImageErrors] = useState(new Set());
   
-  // Local state for text inputs - completely isolated from props during typing
   const [localText, setLocalText] = useState({
     bot_name: config.bot_name || '',
     welcome_message: config.welcome_message || '',
     placeholder: config.placeholder || '',
   });
   
-  // Track which text fields are currently being edited
   const isEditingRef = useRef({
     bot_name: false,
     welcome_message: false,
     placeholder: false,
   });
   
-  // Store last known prop values for comparison
   const lastPropsRef = useRef({
     bot_name: config.bot_name || '',
     welcome_message: config.welcome_message || '',
     placeholder: config.placeholder || '',
   });
   
-  // Debounce timers for preview updates
   const debounceTimersRef = useRef({});
   const PREVIEW_DEBOUNCE = 200;
   
-  // Initialize local state with prop values
   useEffect(() => {
     setLocalText({
       bot_name: config.bot_name || '',
@@ -43,9 +56,8 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
       welcome_message: config.welcome_message || '',
       placeholder: config.placeholder || '',
     };
-  }, []); // Run once on mount
+  }, []);
   
-  // Sync local state when props change (only when not editing)
   useEffect(() => {
     const textFields = ['bot_name', 'welcome_message', 'placeholder'];
     
@@ -54,16 +66,13 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
       const isEditing = isEditingRef.current[field];
       const lastPropValue = lastPropsRef.current[field];
       
-      // Only update if prop changed AND we're not currently editing
       if (propValue !== lastPropValue && !isEditing) {
-        console.log(`📥 Syncing ${field} from props: "${lastPropValue}" → "${propValue}"`);
         setLocalText(prev => ({ ...prev, [field]: propValue }));
         lastPropsRef.current[field] = propValue;
       }
     });
   }, [config.bot_name, config.welcome_message, config.placeholder]);
   
-  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       Object.values(debounceTimersRef.current).forEach(timer => {
@@ -72,22 +81,29 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
     };
   }, []);
   
+  const handleImageError = useCallback((avatarId) => {
+    console.error(`❌ Failed to load image for avatar ${avatarId}`);
+    setImageErrors(prev => new Set([...prev, avatarId]));
+  }, []);
+  
+  const handleImageLoad = useCallback((avatarId) => {
+    console.log(`✅ Successfully loaded image for avatar ${avatarId}`);
+    setImageErrors(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(avatarId);
+      return newSet;
+    });
+  }, []);
+  
   const handleTextChange = useCallback((field, value) => {
-    console.log(`✍️ Text change: ${field} = "${value}"`);
-    
-    // Mark as editing
     isEditingRef.current[field] = true;
-    
-    // Update local state immediately
     setLocalText(prev => ({ ...prev, [field]: value }));
     
-    // Debounce preview update
     if (debounceTimersRef.current[field]) {
       clearTimeout(debounceTimersRef.current[field]);
     }
     
     debounceTimersRef.current[field] = setTimeout(() => {
-      console.log(`📤 Sending preview update: ${field} = "${value}"`);
       if (onPreviewChange) {
         onPreviewChange(field, value);
       }
@@ -96,35 +112,27 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
   }, [onPreviewChange]);
   
   const handleFocus = useCallback((field) => {
-    console.log(`🎯 Focus: ${field}`);
     isEditingRef.current[field] = true;
   }, []);
   
   const handleBlur = useCallback((field) => {
-    // Small delay to allow click events to fire
     setTimeout(() => {
-      console.log(`👋 Blur: ${field}`);
       isEditingRef.current[field] = false;
     }, 150);
   }, []);
   
   const handleSave = useCallback(() => {
-    console.log('💾 Save clicked');
-    
-    // Update parent with text values
     if (onConfigChange) {
       Object.entries(localText).forEach(([field, value]) => {
         const trimmedValue = (value || '').trim();
         const propValue = config[field] || '';
         
         if (trimmedValue !== propValue) {
-          console.log(`💾 Saving ${field}: "${propValue}" → "${trimmedValue}"`);
           onConfigChange(field, trimmedValue);
         }
       });
     }
     
-    // Save to database
     if (onSave) {
       onSave();
     }
@@ -134,7 +142,18 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
     setExpandedSection(prev => (prev === section ? null : section));
   }, []);
   
-  // Memoized Section component
+  const handleAvatarSelect = useCallback((avatar) => {
+    console.log('🖼️ Avatar selected:', avatar);
+    if (onConfigChange) {
+      onConfigChange('bot_avatar', avatar.image_url);
+      onConfigChange('avatar_id', avatar.id);
+      
+      if (onPreviewChange) {
+        onPreviewChange('bot_avatar', avatar.image_url);
+      }
+    }
+  }, [onConfigChange, onPreviewChange]);
+  
   const Section = useMemo(() => {
     const SectionComponent = React.memo(({ id, icon: Icon, title, children }) => {
       const isExpanded = expandedSection === id;
@@ -170,7 +189,6 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
     return SectionComponent;
   }, [expandedSection, toggleSection]);
   
-  // Memoized icon components
   const AvatarIcon = useMemo(() => () => (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -195,7 +213,6 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
     </svg>
   ), []);
   
-  // Closed state
   if (!isOpen) {
     return (
       <button
@@ -219,7 +236,6 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
     );
   }
   
-  // Open state
   return (
     <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-96 max-h-[580px] flex flex-col overflow-hidden">
       {/* Header */}
@@ -264,114 +280,179 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
         {/* Avatar Section */}
         <Section id="avatar" title="Avatar" icon={AvatarIcon}>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-3">Choose Your Bot Avatar</label>
-            <div className="grid grid-cols-4 gap-3">
-              {['👩‍💼', '👨‍💼', '🤖', '👨‍🎓', '👩‍🔬', '💬', '🎯', '⭐'].map((emoji, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => onConfigChange && onConfigChange('bot_avatar', emoji)}
-                  className={`aspect-square rounded-xl border-2 transition-all duration-200 hover:scale-105 flex items-center justify-center text-3xl ${
-                    config.bot_avatar === emoji ? 'border-blue-600 bg-blue-50 shadow-md' : 'border-gray-200 bg-white'
-                  }`}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-            <div className="mt-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
-              <label className="block text-xs font-medium text-gray-700 mb-2">Or use a custom image URL</label>
-              <input
-                type="text"
-                value={config.bot_avatar || ''}
-                onChange={(e) => onConfigChange && onConfigChange('bot_avatar', e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
-                placeholder="https://..."
-              />
-            </div>
+            <label className="block text-sm font-medium text-gray-700 mb-3">
+              Choose Your Bot Avatar
+            </label>
+            
+            {loadingAvatars ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                <span className="ml-3 text-sm text-gray-600">Loading avatars...</span>
+              </div>
+            ) : availableAvatars.length === 0 ? (
+              <div className="text-center py-8 bg-gray-50 rounded-lg border border-gray-200">
+                <p className="text-sm text-gray-600 mb-2">No avatars available</p>
+                <p className="text-xs text-gray-500">Run: python manage.py create_default_avatars</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-3">
+                  {availableAvatars.map((avatar) => {
+                    const isSelected = currentAvatarId === avatar.id;
+                    const hasError = imageErrors.has(avatar.id);
+                    
+                    console.log(`🖼️ Rendering avatar: ${avatar.name}`, {
+                      id: avatar.id,
+                      image_url: avatar.image_url,
+                      isSelected,
+                      hasError
+                    });
+                    
+                    return (
+                      <button
+                        key={avatar.id}
+                        type="button"
+                        onClick={() => handleAvatarSelect(avatar)}
+                        className={`relative aspect-square w-full rounded-xl border-2 transition-all duration-200 overflow-hidden ${isSelected ? 'border-blue-600 bg-blue-50 shadow-lg scale-[1.02]' : 'border-gray-200 bg-white hover:border-blue-400 hover:shadow-md'}`}
+                        title={`${avatar.name} - Click to select`}
+                      >
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          {!hasError && avatar.image_url ? (
+                            <img
+                              src={avatar.image_url}
+                              alt={avatar.name}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                console.error(`❌ Failed to load: ${avatar.name}`);
+                                handleImageError(avatar.id);
+                              }}
+                              onLoad={() => {
+                                console.log(`✅ Loaded: ${avatar.name}`);
+                                handleImageLoad(avatar.id);
+                              }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50 p-2">
+                              <span className="text-3xl mb-1">🤖</span>
+                              <span className="text-xs text-gray-600 text-center font-medium line-clamp-2">
+                                {avatar.name}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        
+                        {isSelected && (
+                          <div className="absolute top-2 right-2 w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center shadow-lg z-10">
+                            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                            </svg>
+                          </div>
+                        )}
+                        
+                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-200 p-2">
+                          <p className="text-white text-xs font-medium text-center truncate">
+                            {avatar.name}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                
+                {currentAvatarId && availableAvatars.find(a => a.id === currentAvatarId) && (
+                  <div className="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-4 h-4 text-blue-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-blue-800 font-medium">
+                          <strong>Current:</strong>{' '}
+                          {availableAvatars.find(a => a.id === currentAvatarId)?.name}
+                        </p>
+                        {availableAvatars.find(a => a.id === currentAvatarId)?.description && (
+                          <p className="text-xs text-blue-700 mt-0.5 truncate">
+                            {availableAvatars.find(a => a.id === currentAvatarId)?.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </Section>
         
         {/* Appearance Section */}
         <Section id="appearance" title="Appearance" icon={AppearanceIcon}>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-3">Theme Mode</label>
-            <div className="grid grid-cols-2 gap-3">
-              {['light', 'dark'].map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => onConfigChange && onConfigChange('theme', t)}
-                  className={`relative h-15 rounded-xl border-2 transition-all duration-200 overflow-hidden ${
-                    config.theme === t ? 'border-blue-600 shadow-md' : 'border-gray-200'
-                  }`}
-                >
-                  <div
-                    className={`absolute inset-0 ${
-                      t === 'dark' ? 'bg-gradient-to-br from-gray-800 to-gray-900' : 'bg-gradient-to-br from-white to-gray-50'
-                    }`}
-                  />
-                  <div className="relative h-full flex flex-col items-center justify-center py-6">
-                    <span className={`text-sm font-medium ${t === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                      {t.charAt(0).toUpperCase() + t.slice(1)}
-                    </span>
-                  </div>
-                </button>
-              ))}
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Bot Name
+              </label>
+              <input
+                type="text"
+                value={localText.bot_name}
+                onChange={(e) => handleTextChange('bot_name', e.target.value)}
+                onFocus={() => handleFocus('bot_name')}
+                onBlur={() => handleBlur('bot_name')}
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                placeholder="Enter bot name"
+              />
             </div>
             
-            <div className="space-y-4 mt-6">
-              <h4 className="text-sm font-medium text-gray-900">Brand Colors</h4>
-              {[
-                { key: 'primary_color', label: 'Primary Color' },
-                { key: 'button_color', label: 'Button Color' },
-                { key: 'header_text_color', label: 'Header Text' },
-              ].map((item) => (
-                <div key={item.key} className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-medium text-gray-900">{item.label}</label>
-                    <input
-                      type="color"
-                      value={config[item.key] || '#0066FF'}
-                      onChange={(e) => onConfigChange && onConfigChange(item.key, e.target.value)}
-                      className="h-12 w-12 rounded-lg border-2 cursor-pointer"
-                    />
-                  </div>
-                  <input
-                    type="text"
-                    value={config[item.key] || ''}
-                    onChange={(e) => onConfigChange && onConfigChange(item.key, e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono"
-                    placeholder="#0066FF"
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Primary Color
+              </label>
+              <div className="flex gap-2">
+                {['#2563eb', '#7c3aed', '#059669', '#dc2626'].map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className="w-8 h-8 rounded-full border-2 border-gray-200"
+                    style={{ backgroundColor: color }}
+                    onClick={() => {
+                      if (onConfigChange) {
+                        onConfigChange('primary_color', color);
+                        if (onPreviewChange) onPreviewChange('primary_color', color);
+                      }
+                    }}
                   />
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </Section>
         
         {/* Position Section */}
-        <Section id="position" title="Position & Layout" icon={PositionIcon}>
+        <Section id="position" title="Position" icon={PositionIcon}>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-3">Widget Position</label>
+            <label className="block text-sm font-medium text-gray-700 mb-3">
+              Chat Widget Position
+            </label>
             <div className="grid grid-cols-2 gap-3">
-              {[
-                { value: 'bottom-right', label: 'Bottom Right', icon: '↘️' },
-                { value: 'bottom-left', label: 'Bottom Left', icon: '↙️' },
-              ].map((pos) => (
+              {['bottom-right', 'bottom-left', 'top-right', 'top-left'].map((position) => (
                 <button
-                  key={pos.value}
+                  key={position}
                   type="button"
-                  onClick={() => onConfigChange && onConfigChange('position', pos.value)}
-                  className={`px-4 py-2 rounded-xl border-2 transition-colors ${
-                    config.position === pos.value ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50'
-                  }`}
+                  className={`px-4 py-3 rounded-lg border ${config.position === position ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 hover:border-gray-300'}`}
+                  onClick={() => {
+                    if (onConfigChange) {
+                      onConfigChange('position', position);
+                      if (onPreviewChange) onPreviewChange('position', position);
+                    }
+                  }}
                 >
-                  <div className="text-2xl mb-1">{pos.icon}</div>
-                  <div className={`text-sm font-medium ${
-                    config.position === pos.value ? 'text-blue-700' : 'text-gray-700'
-                  }`}>
-                    {pos.label}
+                  <div className="flex items-center justify-center gap-2">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span className="text-sm font-medium capitalize">
+                      {position.replace('-', ' ')}
+                    </span>
                   </div>
                 </button>
               ))}
@@ -379,76 +460,37 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
           </div>
         </Section>
         
-        {/* Messages Section - Text Inputs */}
-        <Section id="messages" title="Messages & Text" icon={MessagesIcon}>
-          <div className="space-y-6">
-            {/* Bot Name */}
+        {/* Messages Section */}
+        <Section id="messages" title="Messages" icon={MessagesIcon}>
+          <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Bot Name</label>
-              <input
-                type="text"
-                value={localText.bot_name}
-                onFocus={() => handleFocus('bot_name')}
-                onBlur={() => handleBlur('bot_name')}
-                onChange={(e) => handleTextChange('bot_name', e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                placeholder="AI Assistant"
-              />
-              <p className="mt-2 text-xs text-gray-400">Preview updates as you type</p>
-            </div>
-            
-            {/* Welcome Message */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Welcome Message</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Welcome Message
+              </label>
               <textarea
                 value={localText.welcome_message}
+                onChange={(e) => handleTextChange('welcome_message', e.target.value)}
                 onFocus={() => handleFocus('welcome_message')}
                 onBlur={() => handleBlur('welcome_message')}
-                onChange={(e) => handleTextChange('welcome_message', e.target.value)}
                 rows={3}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                placeholder="Hi! How can I help you today?"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                placeholder="Enter welcome message"
               />
-              <div className="mt-2 flex justify-between">
-                <p className="text-xs text-gray-400">Preview updates as you type</p>
-                <p className="text-xs text-gray-500">{localText.welcome_message.length} characters</p>
-              </div>
             </div>
             
-            {/* Input Placeholder */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Input Placeholder</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Input Placeholder
+              </label>
               <input
                 type="text"
                 value={localText.placeholder}
+                onChange={(e) => handleTextChange('placeholder', e.target.value)}
                 onFocus={() => handleFocus('placeholder')}
                 onBlur={() => handleBlur('placeholder')}
-                onChange={(e) => handleTextChange('placeholder', e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
                 placeholder="Type your message..."
               />
-              <p className="mt-2 text-xs text-gray-400">Preview updates as you type</p>
-            </div>
-            
-            {/* Show Branding Toggle */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200">
-              <div>
-                <div className="text-sm font-medium text-gray-900">Show Branding</div>
-                <p className="text-xs text-gray-500 mt-1">Display "Powered by Kylo" badge</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onConfigChange && onConfigChange('show_branding', !config.show_branding)}
-                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                  config.show_branding ? 'bg-blue-600' : 'bg-gray-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-sm ${
-                    config.show_branding ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
             </div>
           </div>
         </Section>
@@ -475,7 +517,7 @@ const CustomizePanel = ({ config = {}, onConfigChange, onPreviewChange, onSave, 
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
               </svg>
-              Save
+              Save to Database
             </>
           )}
         </button>

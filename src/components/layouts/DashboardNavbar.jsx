@@ -115,7 +115,7 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
               </div>
 
               {/* === Theme Switcher === */}
-              <div className="px-4 py-3 border-b border-gray-100">
+              {/* <div className="px-4 py-3 border-b border-gray-100">
                 <div className="flex items-center gap-2">
                   {[Sun, Moon, Monitor].map((Icon, i) => {
                     const keys = ["light", "dark", "system"];
@@ -133,7 +133,7 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
                     );
                   })}
                 </div>
-              </div>
+              </div> */}
 
               {/* === Dropdown Links === */}
               <div className="py-1">

@@ -1,7 +1,48 @@
 // ==========================================================
-// File: src/api/chatbotAPI.js (FINAL)
+// File: src/api/chatbotAPI.js (AVATAR FUNCTIONS ADDED)
 // ==========================================================
 import kyloAPI from "./axiosClient";
+
+// ========================================
+// 🆕 AVATAR MANAGEMENT
+// ========================================
+
+/**
+ * Fetch all available avatars (global + user's custom)
+ * GET /api/v1/chatbots/avatars/
+ */
+export const fetchAvailableAvatars = async () => {
+  const response = await kyloAPI.get("/chatbots/avatars/");
+  return response.data;
+};
+
+/**
+ * Fetch only global/system avatars
+ * GET /api/v1/chatbots/avatars/global/
+ */
+export const fetchGlobalAvatars = async () => {
+  const response = await kyloAPI.get("/chatbots/avatars/global/");
+  return response.data;
+};
+
+/**
+ * Assign avatar to chatbot
+ * POST /api/v1/chatbots/chatbots/{chatbotId}/assign-avatar/
+ * 
+ * @param {string} chatbotId - Chatbot UUID
+ * @param {string|null} avatarId - Avatar UUID or null to remove
+ */
+export const assignAvatarToChatbot = async (chatbotId, avatarId) => {
+  const response = await kyloAPI.post(
+    `/chatbots/chatbots/${chatbotId}/assign-avatar/`,
+    { avatar_id: avatarId }
+  );
+  return response.data;
+};
+
+// ========================================
+// EXISTING FUNCTIONS (keeping for reference)
+// ========================================
 
 // ✅ Fetch all chatbots for the authenticated user
 export const fetchChatbots = async () => {

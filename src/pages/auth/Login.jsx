@@ -1,3 +1,4 @@
+// src/pages/auth/Login.jsx
 import React, { useState, useCallback } from "react";
 import {
   Mail,
@@ -12,9 +13,11 @@ import {
 import { GoogleLogin } from "@react-oauth/google";
 import kyloAPI from "../../api/axiosClient";
 import { useAuth } from "../../context/AuthContext";
+import { useNavigate } from "react-router-dom"; // ✅ ADD THIS
 
 export default function Login() {
   const { login } = useAuth();
+  const navigate = useNavigate(); // ✅ ADD THIS
 
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
@@ -23,9 +26,7 @@ export default function Login() {
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // -------------------------
-  // 🔍 Validation
-  // -------------------------
+  // Validation logic (unchanged)
   const validate = useCallback(() => {
     const newErrors = {};
     if (!formData.email.trim()) {
@@ -44,9 +45,6 @@ export default function Login() {
     return Object.keys(newErrors).length === 0;
   }, [formData]);
 
-  // -------------------------
-  // ✍️ Input Handlers
-  // -------------------------
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -59,7 +57,7 @@ export default function Login() {
   };
 
   // -------------------------
-  // 🔐 Email/Password Login
+  // 🔐 Email/Password Login (FIXED)
   // -------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -74,11 +72,16 @@ export default function Login() {
       const response = await kyloAPI.post("/auth/login/", formData);
       if (response.status === 200) {
         const { access, refresh } = response.data.tokens;
+        
+        // ✅ Update auth state
         await login({ access, refresh });
 
+        // ✅ Show success UI
         setSuccess(true);
+        
+        // ✅ Use React Router navigate instead of window.location
         setTimeout(() => {
-          window.location.href = "/chatbots";
+          navigate("/chatbots", { replace: true });
         }, 1200);
       }
     } catch (error) {
@@ -93,7 +96,7 @@ export default function Login() {
   };
 
   // -------------------------
-  // 🌐 Google Login (ID Token)
+  // 🌐 Google Login (FIXED)
   // -------------------------
   const handleGoogleSuccess = async (credentialResponse) => {
     try {
@@ -103,15 +106,17 @@ export default function Login() {
 
       const res = await kyloAPI.post("/auth/google/login/", { id_token });
       if (res.data?.tokens) {
+        // ✅ Update auth state
         await login(res.data.tokens);
         
         // Check if this is a new user
         const isNewUser = res.data.user?.is_new;
         setSuccess(true);
         
+        // ✅ Use React Router navigate instead of window.location
         setTimeout(() => {
-          // Redirect new users to onboarding, existing users to dashboard
-          window.location.href = isNewUser ? "/onboarding" : "/chatbots";
+          const destination = isNewUser ? "/onboarding" : "/chatbots";
+          navigate(destination, { replace: true });
         }, 1200);
       }
     } catch (error) {
@@ -128,9 +133,7 @@ export default function Login() {
     setErrors({ api: "Google sign-in was cancelled or failed." });
   };
 
-  // -------------------------
-  // 🧱 UI
-  // -------------------------
+  // ... rest of your JSX (unchanged)
   return (
     <>
       <div className="relative w-full max-w-md mx-auto">

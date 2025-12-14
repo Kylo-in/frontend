@@ -7,6 +7,8 @@ import {
   getChatbotWebsite,
   getEmbedConfig,
   updateWidgetConfig,
+  fetchAvailableAvatars,
+  assignAvatarToChatbot, // ✅ FIX: Import avatar assignment API
 } from '../../../../api/chatbotAPI';
 import { useChatbotErrorHandler } from '../../../../hooks/useChatbotErrorHandler';
 
@@ -27,6 +29,12 @@ const Step2Customize = () => {
   const [embedToken, setEmbedToken] = useState(null);
   const [error, setError] = useState(null);
   
+  // Avatar state
+  const [availableAvatars, setAvailableAvatars] = useState([]);
+  const [loadingAvatars, setLoadingAvatars] = useState(true);
+  const [currentAvatarId, setCurrentAvatarId] = useState(null);
+  const [initialAvatarId, setInitialAvatarId] = useState(null); // ✅ FIX: Track initial avatar
+  
   const apiBase = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
   const cleanBase = apiBase.replace(/\/$/, "");
   const widgetJsUrl = `${cleanBase}/chatbots/widget/v1/widget.js`;
@@ -42,11 +50,30 @@ const Step2Customize = () => {
     bot_avatar: '',
     show_branding: true,
     theme: 'light',
+    avatar_id: null,
   });
 
-  // Track initialization to prevent config override after save
   const hasInitializedRef = useRef(false);
   const isSavingRef = useRef(false);
+
+  // Fetch available avatars
+  useEffect(() => {
+    const loadAvatars = async () => {
+      try {
+        setLoadingAvatars(true);
+        const avatars = await fetchAvailableAvatars();
+        setAvailableAvatars(avatars);
+        console.log('✅ Loaded avatars:', avatars);
+      } catch (error) {
+        console.error('❌ Failed to fetch avatars:', error);
+        setAvailableAvatars([]);
+      } finally {
+        setLoadingAvatars(false);
+      }
+    };
+
+    loadAvatars();
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -60,14 +87,12 @@ const Step2Customize = () => {
         setLoading(true);
         setError(null);
 
-        // Use Promise.all for parallel requests
         const [chatbotData, websiteResponse, embedData] = await Promise.all([
           getChatbotById(chatbotId),
           getChatbotWebsite(chatbotId),
           getEmbedConfig(chatbotId)
         ]);
 
-        // Merge chatbot data
         const mergedChatbot = {
           ...chatbotData,
           embed_token: embedData.chatbot.embed_token,
@@ -78,7 +103,13 @@ const Step2Customize = () => {
         setEmbedEnabled(embedData.chatbot.is_embed_enabled);
         setEmbedToken(embedData.chatbot.embed_token);
 
-        // Process website data
+        // ✅ FIX: Extract and set both current and initial avatar ID
+        if (chatbotData.avatar && chatbotData.avatar.id) {
+          console.log('✅ Current avatar ID:', chatbotData.avatar.id);
+          setCurrentAvatarId(chatbotData.avatar.id);
+          setInitialAvatarId(chatbotData.avatar.id); // Track initial
+        }
+
         if (Array.isArray(websiteResponse) && websiteResponse.length > 0) {
           const website = websiteResponse[0];
           setWebsiteData(website);
@@ -88,16 +119,27 @@ const Step2Customize = () => {
           }
         }
 
-        // Load configuration only on initial mount, never override user changes
         if (!hasInitializedRef.current) {
           const loadedConfig = embedData.configuration || chatbotData.widget_config || {};
+          
+          // Set bot_avatar from chatbot's avatar if not in config
+          if (!loadedConfig.bot_avatar && chatbotData.avatar_url) {
+            loadedConfig.bot_avatar = chatbotData.avatar_url;
+          }
+
+          // ✅ FIX: Set avatar_id from chatbot data
+          if (chatbotData.avatar && chatbotData.avatar.id) {
+            loadedConfig.avatar_id = chatbotData.avatar.id;
+          }
+          
           setConfig(prev => ({ ...prev, ...loadedConfig }));
           hasInitializedRef.current = true;
+          
+          console.log('✅ Initial config loaded:', loadedConfig);
         }
       } catch (error) {
         console.error('Failed to fetch chatbot data:', error);
         
-        // Check if it's a 404 error
         if (!handleError(error)) {
           setError(error.message || 'Failed to load chatbot data');
         }
@@ -110,17 +152,34 @@ const Step2Customize = () => {
   }, [chatbotId, handleError]);
 
   /**
-   * Handle config changes - optimized to prevent unnecessary re-renders
-   * Skip updates during save operation to prevent race conditions
+   * Handle config changes
+   * ✅ FIX: Handle avatar selection and update preview immediately
    */
   const handleConfigChange = (key, value) => {
-    // Skip update during save operation
     if (isSavingRef.current) {
       return;
     }
     
+    console.log(`🔧 Config change: ${key} = ${value}`);
+    
+    // ✅ FIX: When avatar_id changes, also update bot_avatar URL for preview
+    if (key === 'avatar_id') {
+      setCurrentAvatarId(value);
+      
+      // Find the selected avatar and update bot_avatar URL
+      const selectedAvatar = availableAvatars.find(a => a.id === value);
+      if (selectedAvatar) {
+        console.log('🖼️ Avatar selected, updating bot_avatar:', selectedAvatar.image_url);
+        setConfig(prev => ({
+          ...prev,
+          avatar_id: value,
+          bot_avatar: selectedAvatar.image_url, // ✅ Update URL for preview
+        }));
+        return; // Early return to avoid duplicate setConfig
+      }
+    }
+    
     setConfig(prev => {
-      // Only update if value actually changed
       if (prev[key] === value) {
         return prev;
       }
@@ -130,7 +189,8 @@ const Step2Customize = () => {
   };
 
   /**
-   * Handle save with proper error handling and feedback
+   * Handle save
+   * ✅ FIX: Save avatar via separate API call + widget config
    */
   const handleSave = async () => {
     if (!chatbotId) {
@@ -142,13 +202,28 @@ const Step2Customize = () => {
     isSavingRef.current = true;
 
     try {
-      await updateWidgetConfig(chatbotId, config);
-      console.log('✅ Successfully saved widget config');
+      // ✅ FIX 1: Save avatar assignment if changed
+      if (config.avatar_id && config.avatar_id !== initialAvatarId) {
+        console.log('💾 Saving avatar assignment:', config.avatar_id);
+        await assignAvatarToChatbot(chatbotId, config.avatar_id);
+        setInitialAvatarId(config.avatar_id); // Update initial to prevent re-saving
+        console.log('✅ Avatar assigned successfully');
+      }
+      
+      // ✅ FIX 2: Save widget config (includes avatar_id for future reference)
+      const configToSave = { ...config };
+      console.log('💾 Saving widget config:', configToSave);
+      await updateWidgetConfig(chatbotId, configToSave);
+      
+      console.log('✅ Successfully saved all changes');
       setError(null);
+      
+      // ✅ Show success message (optional)
+      // You can add a toast notification here
+      
     } catch (error) {
       console.error('❌ Failed to save config:', error);
       
-      // Check if it's a 404 error
       if (!handleError(error)) {
         setError('Failed to save configuration. Please try again.');
       }
@@ -158,7 +233,7 @@ const Step2Customize = () => {
     }
   };
 
-  // Memoize preview config to prevent unnecessary re-renders
+  // Memoize preview config
   const previewConfig = useMemo(() => ({
     ...config,
     token: embedToken,
@@ -166,7 +241,6 @@ const Step2Customize = () => {
     websiteUrl: websiteData?.base_url || chatbot?.base_url,
   }), [config, embedToken, widgetJsUrl, websiteData, chatbot]);
 
-  // Conditional returns after all hooks
   if (loading) {
     return <WidgetLoading />;
   }
@@ -212,6 +286,9 @@ const Step2Customize = () => {
           onConfigChange={handleConfigChange}
           onSave={handleSave}
           saving={saving}
+          availableAvatars={availableAvatars}
+          loadingAvatars={loadingAvatars}
+          currentAvatarId={currentAvatarId}
         />
       </div>
     </div>

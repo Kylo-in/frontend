@@ -23,7 +23,6 @@ export default function Chatbots() {
   const [chatbots, setChatbots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
   // ----------------------------
@@ -115,13 +114,6 @@ export default function Chatbots() {
             Manage and monitor your AI assistants
           </p>
         </div>
-        <div className="relative mt-3 sm:mt-0">
-          <input
-            type="text"
-            placeholder="Search your chatbots..."
-            className="w-full sm:w-80 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm text-gray-700 placeholder:text-gray-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
-          />
-        </div>
       </div>
 
       {/* === Error Message === */}
@@ -180,13 +172,6 @@ export default function Chatbots() {
                 }}
               />
             </div>
-            <button
-              onClick={() => setShowUpgradeModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-medium rounded-lg hover:from-indigo-700 hover:to-blue-700 transition-all shadow-md hover:shadow-lg"
-            >
-              <Zap className="w-4 h-4" />
-              Upgrade
-            </button>
           </div>
         </div>
       </div>
@@ -228,7 +213,7 @@ export default function Chatbots() {
                   ? "Creating Chatbot..."
                   : canCreateChatbot
                   ? "Create New Chatbot"
-                  : "Upgrade to Create More"}
+                  : "Chatbot creation limit reached."}
               </p>
               <p className="text-xs text-gray-500 mt-1">
                 {canCreateChatbot
@@ -348,61 +333,6 @@ export default function Chatbots() {
           </div>
         </div>
       </div>
-
-      {/* === Upgrade Modal === */}
-      {showUpgradeModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="sticky top-0 bg-white border-b border-gray-100 p-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-2xl font-semibold text-gray-900">
-                  Upgrade Your Plan
-                </h2>
-                <p className="text-sm text-gray-600 mt-1">
-                  Unlock more chatbots and premium features
-                </p>
-              </div>
-              <button
-                onClick={() => setShowUpgradeModal(false)}
-                className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition-colors"
-              >
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </div>
-
-            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="rounded-2xl p-6 border-2 border-indigo-500 bg-gradient-to-br from-indigo-50 to-white shadow-lg relative">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg">
-                    Most Popular
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">
-                  Pro
-                </h3>
-                <p className="text-gray-600 text-center mb-6">
-                  50 chatbots • 100,000 messages/month
-                </p>
-                <button className="w-full py-3 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-lg font-semibold hover:from-indigo-700 hover:to-blue-700 transition-all">
-                  Upgrade to Pro
-                </button>
-              </div>
-
-              <div className="rounded-2xl p-6 border-2 border-gray-200 bg-white hover:border-gray-300 transition">
-                <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">
-                  Enterprise
-                </h3>
-                <p className="text-gray-600 text-center mb-6">
-                  Unlimited chatbots • Dedicated support
-                </p>
-                <button className="w-full py-3 bg-gray-900 text-white rounded-lg font-semibold hover:bg-gray-800 transition-all">
-                  Upgrade to Enterprise
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
