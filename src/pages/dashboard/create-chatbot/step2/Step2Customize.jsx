@@ -20,7 +20,7 @@ import WidgetPreview from './components/WidgetPreview';
 const Step2Customize = () => {
   const { chatbotId } = useParams();
   const { handleError } = useChatbotErrorHandler();
-  
+
   const [chatbot, setChatbot] = useState(null);
   const [websiteData, setWebsiteData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,17 +28,17 @@ const Step2Customize = () => {
   const [embedEnabled, setEmbedEnabled] = useState(true);
   const [embedToken, setEmbedToken] = useState(null);
   const [error, setError] = useState(null);
-  
+
   // Avatar state
   const [availableAvatars, setAvailableAvatars] = useState([]);
   const [loadingAvatars, setLoadingAvatars] = useState(true);
   const [currentAvatarId, setCurrentAvatarId] = useState(null);
   const [initialAvatarId, setInitialAvatarId] = useState(null);
-  
+
   const apiBase = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
   const cleanBase = apiBase.replace(/\/$/, "");
   const widgetJsUrl = `${cleanBase}/chatbots/widget/v1/widget.js`;
-  
+
   // ✅ FIXED: Proper default config with secondary_color
   const [config, setConfig] = useState({
     position: 'bottom-right',
@@ -122,9 +122,9 @@ const Step2Customize = () => {
 
         if (!hasInitializedRef.current) {
           const loadedConfig = embedData.configuration || chatbotData.widget_config || {};
-          
+
           console.log('🔍 Raw loaded config:', loadedConfig);
-          
+
           // Set bot_avatar from chatbot's avatar if not in config
           if (!loadedConfig.bot_avatar && chatbotData.avatar_url) {
             loadedConfig.bot_avatar = chatbotData.avatar_url;
@@ -141,30 +141,30 @@ const Step2Customize = () => {
             delete loadedConfig.button_color;
             console.log('🔄 Migrated button_color to secondary_color:', loadedConfig.secondary_color);
           }
-          
+
           // ✅ ENSURE secondary_color exists (fallback to primary_color)
           if (!loadedConfig.secondary_color && loadedConfig.primary_color) {
             loadedConfig.secondary_color = loadedConfig.primary_color;
             console.log('🔄 Set secondary_color from primary_color:', loadedConfig.secondary_color);
           }
-          
+
           // ✅ Final fallback to default
           if (!loadedConfig.secondary_color) {
             loadedConfig.secondary_color = '#0066FF';
             console.log('🔄 Set secondary_color to default: #0066FF');
           }
-          
+
           setConfig(prev => {
             const newConfig = { ...prev, ...loadedConfig };
             console.log('✅ Final initialized config:', newConfig);
             return newConfig;
           });
-          
+
           hasInitializedRef.current = true;
         }
       } catch (error) {
         console.error('Failed to fetch chatbot data:', error);
-        
+
         if (!handleError(error)) {
           setError(error.message || 'Failed to load chatbot data');
         }
@@ -184,13 +184,13 @@ const Step2Customize = () => {
     if (isSavingRef.current) {
       return;
     }
-    
+
     console.log(`🔧 Config change: ${key} = ${value}`);
-    
+
     // When avatar_id changes, also update bot_avatar URL for preview
     if (key === 'avatar_id') {
       setCurrentAvatarId(value);
-      
+
       // Find the selected avatar and update bot_avatar URL
       const selectedAvatar = availableAvatars.find(a => a.id === value);
       if (selectedAvatar) {
@@ -203,12 +203,12 @@ const Step2Customize = () => {
         return;
       }
     }
-    
+
     setConfig(prev => {
       if (prev[key] === value) {
         return prev;
       }
-      
+
       const newConfig = { ...prev, [key]: value };
       console.log(`✅ Config updated - ${key}:`, value);
       return newConfig;
@@ -222,7 +222,7 @@ const Step2Customize = () => {
   const handleSave = async () => {
     if (!chatbotId) {
       console.error('Cannot save: No chatbot ID');
-      return;
+      throw new Error('No chatbot ID available');
     }
 
     setSaving(true);
@@ -236,34 +236,41 @@ const Step2Customize = () => {
         setInitialAvatarId(config.avatar_id);
         console.log('✅ Avatar assigned successfully');
       }
-      
+
       // ✅ FIXED: Ensure secondary_color is included in save
-      const configToSave = { 
+      const configToSave = {
         ...config,
         // Ensure secondary_color is always present
         secondary_color: config.secondary_color || config.primary_color || '#0066FF'
       };
-      
+
       // ✅ CLEANUP: Remove old button_color if it exists
       if (configToSave.button_color) {
         delete configToSave.button_color;
       }
-      
+
       console.log('💾 Saving widget config:', configToSave);
-      
+
       const response = await updateWidgetConfig(chatbotId, configToSave);
-      
+
       console.log('✅ Save response:', response);
       console.log('✅ Successfully saved all changes');
       setError(null);
-      
+
+      // ✅ Return success - important for feedback
+      return response;
+
     } catch (error) {
       console.error('❌ Failed to save config:', error);
       console.error('❌ Error details:', error.response?.data);
-      
+
       if (!handleError(error)) {
         setError('Failed to save configuration. Please try again.');
       }
+
+      // ✅ Re-throw error so CustomizePanel catches it
+      throw error;
+
     } finally {
       setSaving(false);
       isSavingRef.current = false;
@@ -287,8 +294,8 @@ const Step2Customize = () => {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <p className="text-red-600 mb-4">{error}</p>
-          <button 
-            onClick={() => window.location.reload()} 
+          <button
+            onClick={() => window.location.reload()}
             className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             Retry
@@ -318,7 +325,7 @@ const Step2Customize = () => {
       )}
 
       <div className="w-full p-4">
-        <WidgetPreview 
+        <WidgetPreview
           config={previewConfig}
           onConfigChange={handleConfigChange}
           onSave={handleSave}

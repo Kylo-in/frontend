@@ -12,21 +12,27 @@ const CustomizePanel = ({
   loadingAvatars = false,
   currentAvatarId = null
 }) => {
-  console.log('🔄 CustomizePanel render', { 
-    isOpen, 
-    'config.bot_name': config.bot_name,
-    'availableAvatars.length': availableAvatars.length,
-    'availableAvatars': availableAvatars,
-    currentAvatarId 
-  });
-  
   const [expandedSection, setExpandedSection] = useState('avatar');
   const [imageErrors, setImageErrors] = useState(new Set());
+  const [saveStatus, setSaveStatus] = useState(null); // 'success' or 'error'
+  const [hasChanges, setHasChanges] = useState(false);
   
   const [localText, setLocalText] = useState({
     bot_name: config.bot_name || '',
     welcome_message: config.welcome_message || '',
     placeholder: config.placeholder || '',
+  });
+  
+  // Store initial config to compare against
+  const initialConfigRef = useRef({
+    bot_name: config.bot_name || '',
+    welcome_message: config.welcome_message || '',
+    placeholder: config.placeholder || '',
+    primary_color: config.primary_color || '#2563eb',
+    secondary_color: config.secondary_color || '#2563eb',
+    position: config.position || 'bottom-right',
+    avatar_id: config.avatar_id || null,
+    bot_avatar: config.bot_avatar || '',
   });
   
   const isEditingRef = useRef({
@@ -44,6 +50,7 @@ const CustomizePanel = ({
   const debounceTimersRef = useRef({});
   const PREVIEW_DEBOUNCE = 200;
   
+  // Initialize local text state
   useEffect(() => {
     setLocalText({
       bot_name: config.bot_name || '',
@@ -56,8 +63,21 @@ const CustomizePanel = ({
       welcome_message: config.welcome_message || '',
       placeholder: config.placeholder || '',
     };
+    
+    // Update initial config when component mounts or config is loaded from DB
+    initialConfigRef.current = {
+      bot_name: config.bot_name || '',
+      welcome_message: config.welcome_message || '',
+      placeholder: config.placeholder || '',
+      primary_color: config.primary_color || '#2563eb',
+      secondary_color: config.secondary_color || '#2563eb',
+      position: config.position || 'bottom-right',
+      avatar_id: config.avatar_id || null,
+      bot_avatar: config.bot_avatar || '',
+    };
   }, []);
   
+  // Sync props to local state when not editing
   useEffect(() => {
     const textFields = ['bot_name', 'welcome_message', 'placeholder'];
     
@@ -73,6 +93,7 @@ const CustomizePanel = ({
     });
   }, [config.bot_name, config.welcome_message, config.placeholder]);
   
+  // Cleanup debounce timers
   useEffect(() => {
     return () => {
       Object.values(debounceTimersRef.current).forEach(timer => {
@@ -81,13 +102,44 @@ const CustomizePanel = ({
     };
   }, []);
   
+  // Check if there are unsaved changes
+  const checkForChanges = useCallback(() => {
+    const currentConfig = {
+      bot_name: localText.bot_name || '',
+      welcome_message: localText.welcome_message || '',
+      placeholder: localText.placeholder || '',
+      primary_color: config.primary_color || '#2563eb',
+      secondary_color: config.secondary_color || '#2563eb',
+      position: config.position || 'bottom-right',
+      avatar_id: config.avatar_id || null,
+      bot_avatar: config.bot_avatar || '',
+    };
+    
+    const initial = initialConfigRef.current;
+    
+    const hasChanged = 
+      currentConfig.bot_name !== initial.bot_name ||
+      currentConfig.welcome_message !== initial.welcome_message ||
+      currentConfig.placeholder !== initial.placeholder ||
+      currentConfig.primary_color !== initial.primary_color ||
+      currentConfig.secondary_color !== initial.secondary_color ||
+      currentConfig.position !== initial.position ||
+      currentConfig.avatar_id !== initial.avatar_id ||
+      currentConfig.bot_avatar !== initial.bot_avatar;
+    
+    setHasChanges(hasChanged);
+  }, [localText, config]);
+  
+  // Check for changes whenever relevant values change
+  useEffect(() => {
+    checkForChanges();
+  }, [checkForChanges]);
+  
   const handleImageError = useCallback((avatarId) => {
-    console.error(`❌ Failed to load image for avatar ${avatarId}`);
     setImageErrors(prev => new Set([...prev, avatarId]));
   }, []);
   
   const handleImageLoad = useCallback((avatarId) => {
-    console.log(`✅ Successfully loaded image for avatar ${avatarId}`);
     setImageErrors(prev => {
       const newSet = new Set(prev);
       newSet.delete(avatarId);
@@ -121,7 +173,10 @@ const CustomizePanel = ({
     }, 150);
   }, []);
   
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
+    setSaveStatus(null);
+    
+    // Apply local text changes to config
     if (onConfigChange) {
       Object.entries(localText).forEach(([field, value]) => {
         const trimmedValue = (value || '').trim();
@@ -133,8 +188,33 @@ const CustomizePanel = ({
       });
     }
     
+    // Call the save function
     if (onSave) {
-      onSave();
+      try {
+        await onSave();
+        setSaveStatus('success');
+        
+        // Update initial config after successful save
+        initialConfigRef.current = {
+          bot_name: localText.bot_name || '',
+          welcome_message: localText.welcome_message || '',
+          placeholder: localText.placeholder || '',
+          primary_color: config.primary_color || '#2563eb',
+          secondary_color: config.secondary_color || '#2563eb',
+          position: config.position || 'bottom-right',
+          avatar_id: config.avatar_id || null,
+          bot_avatar: config.bot_avatar || '',
+        };
+        
+        setHasChanges(false);
+        
+        // Auto-dismiss success message after 3 seconds
+        setTimeout(() => setSaveStatus(null), 3000);
+      } catch (error) {
+        setSaveStatus('error');
+        // Auto-dismiss error message after 5 seconds
+        setTimeout(() => setSaveStatus(null), 5000);
+      }
     }
   }, [localText, config, onConfigChange, onSave]);
   
@@ -143,7 +223,6 @@ const CustomizePanel = ({
   }, []);
   
   const handleAvatarSelect = useCallback((avatar) => {
-    console.log('🖼️ Avatar selected:', avatar);
     if (onConfigChange) {
       onConfigChange('bot_avatar', avatar.image_url);
       onConfigChange('avatar_id', avatar.id);
@@ -154,7 +233,6 @@ const CustomizePanel = ({
     }
   }, [onConfigChange, onPreviewChange]);
   
-  // ✅ NEW: Handle color change with instant preview
   const handleColorChange = useCallback((colorType, color) => {
     if (onConfigChange) {
       onConfigChange(colorType, color);
@@ -164,6 +242,7 @@ const CustomizePanel = ({
     }
   }, [onConfigChange, onPreviewChange]);
   
+  // Collapsible Section Component
   const Section = useMemo(() => {
     const SectionComponent = React.memo(({ id, icon: Icon, title, children }) => {
       const isExpanded = expandedSection === id;
@@ -199,30 +278,32 @@ const CustomizePanel = ({
     return SectionComponent;
   }, [expandedSection, toggleSection]);
   
-  const AvatarIcon = useMemo(() => () => (
+  // Section Icons
+  const AvatarIcon = () => (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
     </svg>
-  ), []);
+  );
   
-  const AppearanceIcon = useMemo(() => () => (
+  const AppearanceIcon = () => (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
     </svg>
-  ), []);
+  );
   
-  const PositionIcon = useMemo(() => () => (
+  const PositionIcon = () => (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
     </svg>
-  ), []);
+  );
   
-  const MessagesIcon = useMemo(() => () => (
+  const MessagesIcon = () => (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
     </svg>
-  ), []);
+  );
   
+  // Collapsed state - show button to open panel
   if (!isOpen) {
     return (
       <button
@@ -246,8 +327,21 @@ const CustomizePanel = ({
     );
   }
   
+  // Expanded state - full panel
   return (
     <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-96 max-h-[580px] flex flex-col overflow-hidden">
+      <style>{`
+        .flex-1.overflow-y-auto::-webkit-scrollbar { width: 6px; }
+        .flex-1.overflow-y-auto::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 3px; }
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(-8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.2s ease-out;
+        }
+      `}</style>
+      
       {/* Header */}
       <div className="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-blue-50 to-purple-50 flex-shrink-0">
         <div className="flex items-center gap-3">
@@ -275,17 +369,6 @@ const CustomizePanel = ({
       
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-        <style>{`
-          .flex-1.overflow-y-auto::-webkit-scrollbar { width: 6px; }
-          .flex-1.overflow-y-auto::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 3px; }
-          @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-8px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          .animate-fadeIn {
-            animation: fadeIn 0.2s ease-out;
-          }
-        `}</style>
         
         {/* Avatar Section */}
         <Section id="avatar" title="Avatar" icon={AvatarIcon}>
@@ -311,19 +394,16 @@ const CustomizePanel = ({
                     const isSelected = currentAvatarId === avatar.id;
                     const hasError = imageErrors.has(avatar.id);
                     
-                    console.log(`🖼️ Rendering avatar: ${avatar.name}`, {
-                      id: avatar.id,
-                      image_url: avatar.image_url,
-                      isSelected,
-                      hasError
-                    });
-                    
                     return (
                       <button
                         key={avatar.id}
                         type="button"
                         onClick={() => handleAvatarSelect(avatar)}
-                        className={`relative aspect-square w-full rounded-xl border-2 transition-all duration-200 overflow-hidden ${isSelected ? 'border-blue-600 bg-blue-50 shadow-lg scale-[1.02]' : 'border-gray-200 bg-white hover:border-blue-400 hover:shadow-md'}`}
+                        className={`relative aspect-square w-full rounded-xl border-2 transition-all duration-200 overflow-hidden ${
+                          isSelected 
+                            ? 'border-blue-600 bg-blue-50 shadow-lg scale-[1.02]' 
+                            : 'border-gray-200 bg-white hover:border-blue-400 hover:shadow-md'
+                        }`}
                         title={`${avatar.name} - Click to select`}
                       >
                         <div className="absolute inset-0 flex items-center justify-center">
@@ -332,14 +412,8 @@ const CustomizePanel = ({
                               src={avatar.image_url}
                               alt={avatar.name}
                               className="w-full h-full object-cover"
-                              onError={(e) => {
-                                console.error(`❌ Failed to load: ${avatar.name}`);
-                                handleImageError(avatar.id);
-                              }}
-                              onLoad={() => {
-                                console.log(`✅ Loaded: ${avatar.name}`);
-                                handleImageLoad(avatar.id);
-                              }}
+                              onError={() => handleImageError(avatar.id)}
+                              onLoad={() => handleImageLoad(avatar.id)}
                             />
                           ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50 p-2">
@@ -394,7 +468,7 @@ const CustomizePanel = ({
           </div>
         </Section>
         
-        {/* Appearance Section - ✅ UPDATED WITH SECONDARY COLOR */}
+        {/* Appearance Section */}
         <Section id="appearance" title="Appearance" icon={AppearanceIcon}>
           <div className="space-y-4">
             <div>
@@ -443,7 +517,7 @@ const CustomizePanel = ({
               <p className="text-xs text-gray-500">Header and main accent color</p>
             </div>
             
-            {/* ✅ NEW: Secondary Color */}
+            {/* Secondary Color */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Secondary Color
@@ -488,7 +562,11 @@ const CustomizePanel = ({
                 <button
                   key={position}
                   type="button"
-                  className={`px-4 py-3 rounded-lg border ${config.position === position ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-200 hover:border-gray-300'}`}
+                  className={`px-4 py-3 rounded-lg border ${
+                    config.position === position 
+                      ? 'border-blue-600 bg-blue-50 text-blue-700' 
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
                   onClick={() => {
                     if (onConfigChange) {
                       onConfigChange('position', position);
@@ -547,12 +625,37 @@ const CustomizePanel = ({
         </Section>
       </div>
       
-      {/* Save Button */}
+      {/* Save Button Footer */}
       <div className="px-6 py-4 border-t border-gray-100 bg-white flex-shrink-0">
+        {/* Success/Error Message */}
+        {saveStatus && (
+          <div className={`mb-3 p-3 rounded-xl flex items-center gap-2 animate-fadeIn ${
+            saveStatus === 'success' 
+              ? 'bg-green-50 border border-green-200' 
+              : 'bg-red-50 border border-red-200'
+          }`}>
+            {saveStatus === 'success' ? (
+              <>
+                <svg className="w-5 h-5 text-green-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-sm font-medium text-green-800">Changes saved successfully!</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-5 h-5 text-red-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-sm font-medium text-red-800">Failed to save changes. Please try again.</span>
+              </>
+            )}
+          </div>
+        )}
+        
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || !hasChanges}
           className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-2xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
         >
           {saving ? (
@@ -562,6 +665,13 @@ const CustomizePanel = ({
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
               Saving Changes...
+            </>
+          ) : !hasChanges ? (
+            <>
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              No Changes
             </>
           ) : (
             <>
