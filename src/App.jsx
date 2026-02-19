@@ -4,6 +4,7 @@ import DashboardLayout from "./components/layouts/DashboardLayout";
 import Chatbots from "./pages/dashboard/index";
 import Login from "./pages/auth/Login";
 import Signup from "./pages/auth/Signup";
+import VerifyEmail from "./pages/auth/VerifyEmail";
 import AuthLayout from "./components/layouts/AuthLayout";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import PublicRoute from "./routes/PublicRoute";
@@ -40,7 +41,9 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/signin" element={<Navigate to="/login" replace />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
             </Route>
+            
           </Route>
 
           {/* Protected dashboard routes */}

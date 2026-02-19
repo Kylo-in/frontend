@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from "react";
+import ReactDOM from "react-dom";
 import {
   Mail,
   Lock,
@@ -7,6 +8,7 @@ import {
   CheckCircle,
   Loader,
   ArrowRight,
+  X,
 } from "lucide-react";
 import { GoogleLogin } from "@react-oauth/google";
 import kyloAPI from "../../api/axiosClient";
@@ -26,6 +28,7 @@ export default function Signup() {
   const [touched, setTouched] = useState({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [signupMethod, setSignupMethod] = useState("email"); // "email" | "google"
 
   // ✅ Validate inputs
   const validate = useCallback(() => {
@@ -64,8 +67,9 @@ export default function Signup() {
     try {
       const res = await kyloAPI.post("/auth/signup/", formData);
       if (res.status === 201 || res.status === 200) {
+        setSignupMethod("email");
         setSuccess(true);
-        setTimeout(() => navigate("/login"), 1200);
+        // No auto-redirect — user must verify email first
       }
     } catch (error) {
       const msg =
@@ -90,15 +94,12 @@ export default function Signup() {
       const res = await kyloAPI.post("/auth/google/signup/", { id_token });
       if (res.data?.tokens) {
         await login(res.data.tokens);
-        
-        // Check if this is a new user
         const isNewUser = res.data.user?.is_new;
+        setSignupMethod("google");
         setSuccess(true);
-        
         setTimeout(() => {
-          // Redirect new users to onboarding, existing users to dashboard
           window.location.href = isNewUser ? "/onboarding" : "/chatbots";
-        }, 1200);
+        }, 2000);
       }
     } catch (error) {
       console.error("Google signup failed:", error.response?.data || error);
@@ -112,6 +113,13 @@ export default function Signup() {
 
   const handleGoogleError = () => {
     setErrors({ api: "Google sign-up was cancelled or failed." });
+  };
+
+  const handleModalClose = () => {
+    setSuccess(false);
+    if (signupMethod === "email") {
+      navigate("/login");
+    }
   };
 
   return (
@@ -283,6 +291,7 @@ export default function Signup() {
               ux_mode="popup"
               size="large"
               shape="pill"
+              text="signup_with"
             />
           </div>
 
@@ -298,18 +307,84 @@ export default function Signup() {
         </div>
       </div>
 
-      {/* Success Overlay */}
-      {success && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm z-50">
-          <div className="bg-white rounded-2xl p-6 text-center shadow-2xl max-w-xs mx-4">
-            <CheckCircle className="w-14 h-14 text-green-500 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-gray-900 mb-1">Success!</h3>
-            <p className="text-sm text-gray-600">
-              {/* Dynamic message based on signup method */}
-              Redirecting...
-            </p>
+      {/* ---- SUCCESS MODAL (rendered via portal to sit above navbar) ---- */}
+      {success && ReactDOM.createPortal(
+        <div
+          className="fixed top-0 left-0 right-0 bottom-0 flex items-center justify-center backdrop-blur-sm"
+          style={{ zIndex: 9999, backgroundColor: "rgba(0,0,0,0.80)" }}
+          onClick={(e) => e.target === e.currentTarget && handleModalClose()}
+        >
+          <style>{`
+            @keyframes slideUpModal {
+              from { opacity: 0; transform: translateY(20px) scale(0.96); }
+              to   { opacity: 1; transform: translateY(0) scale(1); }
+            }
+          `}</style>
+
+          <div
+            className="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 text-center relative shadow-2xl"
+            style={{ animation: "slideUpModal 0.3s cubic-bezier(0.34,1.56,0.64,1)" }}
+          >
+            {/* Close button — email signup only */}
+            {signupMethod === "email" && (
+              <button
+                onClick={handleModalClose}
+                className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+
+            {signupMethod === "email" ? (
+              <>
+                {/* Icon */}
+                <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-5">
+                  <Mail className="w-7 h-7 text-blue-600" />
+                </div>
+
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Check your inbox</h3>
+
+                <p className="text-sm text-gray-500 mb-3">
+                  We've sent a verification link to
+                </p>
+
+                {/* Email pill */}
+                <span className="inline-block bg-blue-50 text-blue-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">
+                  {formData.email}
+                </span>
+
+                <p className="text-sm text-gray-500 mb-1">
+                  Click the link in the email to activate your account.
+                </p>
+
+                <p className="text-xs text-gray-400 mb-7">
+                  Link expires in{" "}
+                  <span className="font-semibold text-gray-500">24 hours</span>.
+                  {" "}Check your spam folder if you don't see it.
+                </p>
+
+                <button
+                  onClick={handleModalClose}
+                  className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-3 rounded-xl shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-blue-500/50"
+                >
+                  Go to Sign In
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="w-16 h-16 rounded-full bg-green-50 flex items-center justify-center mx-auto mb-5">
+                  <CheckCircle className="w-7 h-7 text-green-500" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">You're in!</h3>
+                <p className="text-sm text-gray-500">
+                  Your account is ready. Redirecting you now…
+                </p>
+              </>
+            )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
