@@ -2,6 +2,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "./components/layouts/DashboardLayout";
 import Chatbots from "./pages/dashboard/index";
+import Profile from "./pages/dashboard/profile/Profile";
 import Login from "./pages/auth/Login";
 import Signup from "./pages/auth/Signup";
 import VerifyEmail from "./pages/auth/VerifyEmail";
@@ -50,6 +51,8 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<DashboardLayout />}>
               <Route index element={<Navigate to="chatbots" replace />} />
+
+              <Route path="profile" element={<Profile />} />
 
               {/* Dashboard main pages */}
               <Route path="chatbots" element={<Chatbots />} />
