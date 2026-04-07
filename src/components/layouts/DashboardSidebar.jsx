@@ -50,7 +50,7 @@ export default function DashboardSidebar({ sidebarOpen, setSidebarOpen, collapse
         style={{ height: "calc(100vh - 60px)" }}
       >
         {/* Nav items */}
-        <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto overflow-x-hidden">
+        <nav className="flex-1 py-4 px-1 space-y-1 overflow-y-auto overflow-x-hidden">
           {menuItems.map(({ name, icon: Icon, path }) => (
             <NavLink
               key={name}

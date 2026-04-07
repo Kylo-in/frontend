@@ -1,5 +1,7 @@
-// src/pages/dashboard/create-chatbot/step1/Step1Website.jsx
-
+// ==========================================================
+// File: src/pages/dashboard/create-chatbot/step1/Step1Website.jsx
+// Design system: Kylo UI v1.0
+// ==========================================================
 import React, { useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useChatbotErrorHandler } from "../../../../hooks/useChatbotErrorHandler";
@@ -14,234 +16,182 @@ import AlreadyTrainedCard from "./components/AlreadyTrainedCard";
 import TrainingProgress from "./components/TrainingProgress";
 import ActionButtons from "./components/ActionButtons";
 import WebsitePagesList from "../../../../components/pages/dashboard/chatbot/WebsitePagesList";
+import { tokens } from "../../../../tokens";
 
 export default function Step1Website({ onNext }) {
-  const navigate = useNavigate();
+  const navigate   = useNavigate();
   const { chatbotId } = useParams();
   const { handleError } = useChatbotErrorHandler();
 
-  // ✅ handleError is now stable from the hook, no need to memoize
-
-  // Initialize crawl polling hook first
+  // ----------------------------
+  // Hooks
+  // ----------------------------
   const {
-    crawledPages,
-    categorizedPages,
-    pageStats,
+    crawledPages, categorizedPages, pageStats,
     crawlStatus: pollCrawlStatus,
-    loadingPages,
-    isPollingActive,
-    pollOnce,
-    startPolling,
-    stopPolling,
-    setCrawledPages,
-    setCategorizedPages,
+    loadingPages, isPollingActive,
+    pollOnce, startPolling, stopPolling,
+    setCrawledPages, setCategorizedPages,
     setCrawlStatus: setPollCrawlStatus,
   } = useCrawlPolling(chatbotId, false);
 
-  // ✅ Memoize callback for when crawl is in progress
   const handleCrawlInProgress = useCallback(() => {
-    console.log("🔄 Crawl in progress callback triggered");
-    if (!isPollingActive) {
-      startPolling();
-    }
+    if (!isPollingActive) startPolling();
   }, [isPollingActive, startPolling]);
 
-  // ✅ Initialize website data hook with stable callbacks
   const {
-    websiteData,
-    loading,
-    crawlStatus: initialCrawlStatus,
-    hasEmbeddings,
-    embeddedPagesCount,
-    activeJobId, // ✅ Get active job ID if exists
-    fetchWebsiteData,
-    setHasEmbeddings,
+    websiteData, loading, crawlStatus: initialCrawlStatus,
+    hasEmbeddings, embeddedPagesCount, activeJobId,
+    fetchWebsiteData, setHasEmbeddings,
     setCrawlStatus: setWebsiteCrawlStatus,
   } = useWebsiteData(chatbotId, handleCrawlInProgress, handleError);
 
-  // Unified crawl status (prefer poll status when polling is active)
   const crawlStatus = pollCrawlStatus || initialCrawlStatus;
 
-  // Training job hook
   const {
-    startTraining,
-    isTraining,
+    startTraining, isTraining,
     progress: trainingProgress,
     message: trainingMessage,
     lastError: trainingError,
-    checkExistingJob, // ✅ New function to check for existing jobs
-  } = useTrainingJob(chatbotId, async (status) => {
-    console.log("✅ Training completed successfully");
+    checkExistingJob,
+  } = useTrainingJob(chatbotId, async () => {
     setHasEmbeddings(true);
     await fetchWebsiteData();
-    if (onNext) {
-      setTimeout(() => onNext(), 1500);
-    }
+    if (onNext) setTimeout(() => onNext(), 1500);
   });
 
-  // ✅ Memoize callback after website submission
   const handleWebsiteSubmitted = useCallback(async () => {
-    console.log("🌐 Website submitted, refreshing data and starting polling");
     await fetchWebsiteData();
     startPolling();
     setCrawledPages([]);
     setCategorizedPages({});
     setPollCrawlStatus("pending");
     setWebsiteCrawlStatus("pending");
-  }, [
-    fetchWebsiteData,
-    startPolling,
-    setCrawledPages,
-    setCategorizedPages,
-    setPollCrawlStatus,
-    setWebsiteCrawlStatus,
-  ]);
+  }, [fetchWebsiteData, startPolling, setCrawledPages, setCategorizedPages, setPollCrawlStatus, setWebsiteCrawlStatus]);
 
-  // Website form hook
-  const {
-    url,
-    setUrl,
-    error,
-    setError,
-    isValidUrl,
-    isSubmitting,
-    handleChange,
-    handleSubmit,
-  } = useWebsiteForm(chatbotId, websiteData, handleWebsiteSubmitted);
+  const { url, setUrl, error, setError, isValidUrl, isSubmitting, handleChange, handleSubmit } =
+    useWebsiteForm(chatbotId, websiteData, handleWebsiteSubmitted);
 
-  // Delete page handler
   const handleDeletePage = useCallback(async (pageId, pageUrl) => {
     if (!window.confirm(`Delete this page?\n\n${pageUrl}`)) return;
-    
     try {
       const { deleteCrawledPage } = await import("../../../../api/chatbotAPI");
       await deleteCrawledPage(pageId);
-      
       setCrawledPages((prev) => prev.filter((p) => p.id !== pageId));
-      console.log(`✅ Deleted page: ${pageId}`);
     } catch (err) {
-      console.error("❌ Failed to delete page:", err);
-      
-      // Check if it's a 404 error
-      if (!handleError(err)) {
-        setError("Failed to delete page. Please try again.");
-      }
+      if (!handleError(err)) setError("Failed to delete page. Please try again.");
     }
   }, [setCrawledPages, handleError, setError]);
 
-  // Next/Skip handler
   const handleNextStep = useCallback(() => {
-    console.log("➡️ Moving to next step");
-    if (onNext) {
-      onNext();
-    } else {
-      // Fallback navigation if onNext not provided
-      navigate(`/chatbots/${chatbotId}/customize`);
-    }
+    if (onNext) onNext();
+    else navigate(`/chatbots/${chatbotId}/customize`);
   }, [onNext, navigate, chatbotId]);
 
-  // Computed states for UI
-  const isConfigured = !!websiteData || isSubmitting;
-  const isQueued = crawlStatus === "pending" && crawledPages.length === 0;
-  const isActivelyCrawling = ["processing", "in_progress"].includes(crawlStatus);
-  const isCrawling = isQueued || isActivelyCrawling;
-  const isWaitingForCrawl = isCrawling && crawledPages.length === 0 && websiteData;
-  const isCrawlCompleted = crawlStatus === "completed";
-  const hasCrawledPages = crawledPages && crawledPages.length > 0;
-  const canTrain = isCrawlCompleted && hasCrawledPages && !isTraining && !hasEmbeddings;
-  const isAlreadyTrained = hasEmbeddings && isCrawlCompleted;
-  const isInputDisabled = isSubmitting || isTraining || (websiteData && isCrawling);
+  // ----------------------------
+  // Computed UI States
+  // ----------------------------
+  const isConfigured        = !!websiteData || isSubmitting;
+  const isQueued            = crawlStatus === "pending" && crawledPages.length === 0;
+  const isActivelyCrawling  = ["processing", "in_progress"].includes(crawlStatus);
+  const isCrawling          = isQueued || isActivelyCrawling;
+  const isWaitingForCrawl   = isCrawling && crawledPages.length === 0 && websiteData;
+  const isCrawlCompleted    = crawlStatus === "completed";
+  const hasCrawledPages     = crawledPages && crawledPages.length > 0;
+  const canTrain            = isCrawlCompleted && hasCrawledPages && !isTraining && !hasEmbeddings;
+  const isAlreadyTrained    = hasEmbeddings && isCrawlCompleted;
+  const isInputDisabled     = isSubmitting || isTraining || (websiteData && isCrawling);
   const isAnyActionDisabled = isSubmitting || isTraining;
-  const shouldShowPages = (isCrawlCompleted || isActivelyCrawling) && hasCrawledPages && !hasEmbeddings;
-  const canEditPages = !isTraining && !hasEmbeddings; // ✅ Disable editing during training or after completion
+  const shouldShowPages     = (isCrawlCompleted || isActivelyCrawling) && hasCrawledPages && !hasEmbeddings;
+  const canEditPages        = !isTraining && !hasEmbeddings;
 
-  // Set training error to main error state if exists
+  // Sync training error → main error state
   useEffect(() => {
-    if (trainingError) {
-      setError(trainingError);
-    }
+    if (trainingError) setError(trainingError);
   }, [trainingError, setError]);
 
-  // ✅ Track if we've checked for training on initial load
+  // Check for existing training jobs on mount
   const hasCheckedTrainingRef = useRef(false);
-  
-  // ✅ Check for existing training job when data first loads
   useEffect(() => {
     if (websiteData && !loading && !hasCheckedTrainingRef.current) {
       hasCheckedTrainingRef.current = true;
-      
-      console.log("🔍 Checking for existing training jobs on mount...", {
-        activeJobId,
-        hasEmbeddings,
-        crawlStatus,
-        chatbotId
-      });
-      
-      // Priority 1: Check for active job ID from backend
-      if (activeJobId && !hasEmbeddings) {
-        console.log("🔄 Found active job ID from backend:", activeJobId);
-        checkExistingJob(activeJobId);
-        return;
-      }
-      
-      // Priority 2: Check sessionStorage for stored job ID
+      if (activeJobId && !hasEmbeddings) { checkExistingJob(activeJobId); return; }
       const storedJobId = sessionStorage.getItem(`training_job_${chatbotId}`);
-      console.log("📦 SessionStorage job ID:", storedJobId);
-      
-      if (storedJobId && !hasEmbeddings) {
-        console.log("🔄 Found stored job ID in sessionStorage:", storedJobId);
-        checkExistingJob(storedJobId);
-        return;
-      }
-      
-      console.log("ℹ️ No existing training job found");
+      if (storedJobId && !hasEmbeddings) { checkExistingJob(storedJobId); return; }
     }
-  }, [websiteData, loading, activeJobId, hasEmbeddings, crawlStatus, chatbotId, checkExistingJob]);
+  }, [websiteData, loading, activeJobId, hasEmbeddings, chatbotId, checkExistingJob]);
 
   // Cleanup polling on unmount
   useEffect(() => {
-    return () => {
-      if (isPollingActive) {
-        console.log("🛑 Stopping polling on unmount");
-        stopPolling();
-      }
-    };
+    return () => { if (isPollingActive) stopPolling(); };
   }, [isPollingActive, stopPolling]);
 
-  // Debug logging - Enhanced
-  useEffect(() => {
-    const storedJobId = sessionStorage.getItem(`training_job_${chatbotId}`);
-    console.log("📊 Step1Website State:", {
-      chatbotId,
-      websiteData: !!websiteData,
-      loading,
-      crawlStatus,
-      hasCrawledPages,
-      isPollingActive,
-      isTraining,
-      hasEmbeddings,
-      activeJobId,
-      storedJobId,
-      hasCheckedTraining: hasCheckedTrainingRef.current
-    });
-  }, [chatbotId, websiteData, loading, crawlStatus, hasCrawledPages, isPollingActive, isTraining, hasEmbeddings, activeJobId]);
-
-  return (
-    <div className="w-full">
-      <div
-        className={`w-full max-w-7xl mx-auto px-4 py-8 transition-all duration-700 ease-out ${
-          isConfigured ? "flex flex-col items-start" : "flex flex-col items-center"
-        }`}
+  // ----------------------------
+  // Training info banner — inline style with primary-50 info colours
+  // ----------------------------
+  const TrainingInfoBanner = () => (
+    <div style={{
+      backgroundColor: tokens.primary[50],
+      border: `1px solid ${tokens.primary[200]}`,
+      borderRadius: 8,
+      padding: "12px 12px",
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 8,
+      marginTop: 12,
+    }}>
+      {/* Info icon */}
+      <svg
+        style={{ flexShrink: 0, marginTop: 1 }}
+        width={16} height={16}
+        viewBox="0 0 20 20"
+        fill={tokens.primary[500]}
       >
+        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+      </svg>
+      {/* Body Small */}
+      <p style={{
+        fontSize: "0.75rem",
+        color: tokens.primary[700],
+        margin: 0,
+        lineHeight: 1.6,
+      }}>
+        Pages are locked during training. You can proceed to the next step once training completes.
+      </p>
+    </div>
+  );
+
+  // ----------------------------
+  // Render
+  // ----------------------------
+  return (
+    <div style={{ width: "100%" }}>
+      <style>{`
+        @keyframes shimmer {
+          0%   { transform: translateX(-100%); }
+          100% { transform: translateX(100%); }
+        }
+      `}</style>
+
+      <div style={{
+        width: "100%",
+        maxWidth: 1440,
+        margin: "0 auto",
+        padding: "32px 40px",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: isConfigured ? "flex-start" : "center",
+        transition: "all 700ms ease-out",
+      }}>
         {/* Header */}
         <WebsiteHeader isConfigured={isConfigured} />
 
         {/* Input Section */}
-        <div
-          className={`w-full transition-all duration-700 ease-in-out ${
-            isConfigured ? "sm:w-[85%] lg:w-[70%]" : "max-w-md"
-          }`}
-        >
+        <div style={{
+          width: "100%",
+          maxWidth: isConfigured ? "70%" : 448,
+          transition: "max-width 700ms ease-in-out",
+        }}>
           <WebsiteInput
             url={url}
             setUrl={setUrl}
@@ -253,91 +203,60 @@ export default function Step1Website({ onNext }) {
           />
         </div>
 
-        {/* Already Trained Card */}
+        {/* Already Trained */}
         {isAlreadyTrained && !isTraining && (
-          <div className="w-full mt-4 animate-in fade-in duration-300">
+          <div style={{ width: "100%", maxWidth: "70%" }}>
             <AlreadyTrainedCard embeddedPagesCount={embeddedPagesCount} />
           </div>
         )}
 
         {/* Training Progress */}
         {isTraining && trainingProgress >= 0 && (
-          <div className="w-full mt-4 space-y-3">
+          <div style={{ width: "100%", maxWidth: "70%", display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
             <TrainingProgress
               progress={trainingProgress}
               message={trainingMessage}
               pagesCount={crawledPages.length}
             />
-            {/* ✅ Info card during training */}
-            <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 flex items-start gap-2 animate-in fade-in duration-300">
-              <div className="flex-shrink-0 mt-0.5">
-                <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <p className="text-xs text-blue-700 leading-relaxed">
-                Pages are locked during training. You can proceed to the next step once training completes.
-              </p>
-            </div>
+            <TrainingInfoBanner />
           </div>
         )}
 
-        {/* Crawl Waiting Message */}
+        {/* Waiting for crawl */}
         {isWaitingForCrawl && !isTraining && (
-          <div className="w-full mt-4 animate-in fade-in duration-300">
+          <div style={{ width: "100%", maxWidth: "70%" }}>
             <CrawlStatusCard status={crawlStatus} />
           </div>
         )}
 
-        {/* Website Pages List */}
+        {/* Pages list */}
         {shouldShowPages && (
-          <div className="w-full mt-6 sm:mt-8">
+          <div style={{ width: "100%", marginTop: 32 }}>
             <WebsitePagesList
               crawledPages={crawledPages}
               categorizedPages={categorizedPages}
               handleDeletePage={handleDeletePage}
               loadingPages={loadingPages}
               crawlStatus={crawlStatus}
-              disabled={!canEditPages} // ✅ Pass disabled state
+              disabled={!canEditPages}
             />
           </div>
         )}
 
         {/* Action Buttons */}
-        <div
-          className={`w-full sm:w-auto flex flex-col-reverse sm:flex-row gap-3 mt-6 sm:mt-8 transition-all duration-500 ${
-            isConfigured ? "sm:justify-start" : "sm:justify-center"
-          }`}
-        >
-          <ActionButtons
-            websiteData={websiteData}
-            isAnyActionDisabled={isAnyActionDisabled}
-            isSubmitting={isSubmitting}
-            isCrawling={isCrawling}
-            canTrain={canTrain}
-            isTraining={isTraining}
-            trainingProgress={trainingProgress}
-            onTrain={startTraining}
-            onSubmit={handleSubmit}
-            onNext={handleNextStep}
-          />
-        </div>
+        <ActionButtons
+          websiteData={websiteData}
+          isAnyActionDisabled={isAnyActionDisabled}
+          isSubmitting={isSubmitting}
+          isCrawling={isCrawling}
+          canTrain={canTrain}
+          isTraining={isTraining}
+          trainingProgress={trainingProgress}
+          onTrain={startTraining}
+          onSubmit={handleSubmit}
+          onNext={handleNextStep}
+        />
       </div>
-
-      <style jsx>{`
-        @keyframes shimmer {
-          0% {
-            transform: translateX(-100%);
-          }
-          100% {
-            transform: translateX(100%);
-          }
-        }
-        
-        .animate-shimmer {
-          animation: shimmer 2s infinite;
-        }
-      `}</style>
     </div>
   );
 }

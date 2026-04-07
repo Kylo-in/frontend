@@ -1,26 +1,46 @@
-// src/pages/dashboard/create-chatbot/step1/components/AlreadyTrainedCard.jsx
+// ==========================================================
+// File: src/pages/dashboard/create-chatbot/step1/components/AlreadyTrainedCard.jsx
+// Design system: Kylo UI v1.0
+// ==========================================================
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { tokens } from "../../../../../tokens";
 
 export default function AlreadyTrainedCard({ embeddedPagesCount = 0 }) {
   return (
-    <div className="w-full mt-4 animate-in fade-in duration-300">
-      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
-        <div className="flex items-start gap-3">
-          <div className="flex-shrink-0">
-            <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-          </div>
+    <div style={{ width: "100%", marginTop: 16 }}>
+      {/* Card — success semantic colours */}
+      <div style={{
+        backgroundColor: tokens.success.light,
+        border: `1px solid ${tokens.success.DEFAULT}`,
+        borderRadius: 8,
+        padding: 16,
+      }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+          <CheckCircle2 size={24} color={tokens.success.DEFAULT} style={{ flexShrink: 0 }} />
 
-          <div className="flex-1">
-            <h4 className="text-sm font-medium text-emerald-900 mb-1">
+          <div style={{ flex: 1 }}>
+            {/* H6 scale: 16px / 600 */}
+            <h4 style={{
+              fontSize: "1rem",
+              fontWeight: 600,
+              color: tokens.success.dark,
+              margin: "0 0 4px",
+              lineHeight: 1.5,
+            }}>
               Model Already Trained
             </h4>
 
-            <p className="text-xs text-emerald-700 leading-relaxed">
+            {/* Body Small */}
+            <p style={{
+              fontSize: "0.875rem",
+              color: tokens.success.dark,
+              margin: 0,
+              lineHeight: 1.6,
+              opacity: 0.85,
+            }}>
               Your chatbot has been trained on{" "}
-              <span className="font-semibold text-emerald-800">
-                {embeddedPagesCount}
-              </span>{" "}
+              <strong style={{ fontWeight: 600, opacity: 1 }}>{embeddedPagesCount}</strong>{" "}
               pages. The embeddings are ready and your chatbot can answer questions.
               Proceed to the next step to configure your chatbot.
             </p>

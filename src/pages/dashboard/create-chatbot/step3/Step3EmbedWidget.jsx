@@ -5,6 +5,7 @@ import { useParams } from 'react-router-dom';
 import { Code, Copy, Check, AlertCircle, Loader2, Sparkles, Rocket, Lock, Zap } from 'lucide-react';
 import { getChatbotById, getEmbedConfig, getChatbotWebsite } from '../../../../api/chatbotAPI';
 import { useChatbotErrorHandler } from '../../../../hooks/useChatbotErrorHandler';
+import TrainingRequired from '../step2/components/TrainingRequired';
 
 const Step3EmbedWidget = () => {
   const { chatbotId } = useParams();
@@ -187,21 +188,7 @@ export class AppComponent implements OnInit {
   }
 
   if (!chatbot?.has_embeddings) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white shadow-2xl rounded-2xl p-8 text-center border border-amber-100">
-          <AlertCircle className="w-16 h-16 text-amber-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Training Required</h2>
-          <p className="text-gray-600 mb-6 text-sm">Complete training before embedding your chatbot</p>
-          <button 
-            onClick={() => window.history.back()}
-            className="w-full px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-medium transition-all shadow-lg"
-          >
-            Go Back
-          </button>
-        </div>
-      </div>
-    );
+    return <TrainingRequired chatbotId={chatbotId} />;
   }
 
   const selectedCode = platforms.find(p => p.id === selectedPlatform)?.code || '';

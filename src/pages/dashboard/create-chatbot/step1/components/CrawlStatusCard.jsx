@@ -1,7 +1,10 @@
-// src/pages/dashboard/create-chatbot/step1/components/CrawlStatusCard.jsx
-
+// ==========================================================
+// File: src/pages/dashboard/create-chatbot/step1/components/CrawlStatusCard.jsx
+// Design system: Kylo UI v1.0
+// ==========================================================
 import React from "react";
-import { Loader2, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
+import { tokens } from "../../../../../tokens";
 
 export default function CrawlStatusCard({
   status = "pending",
@@ -10,28 +13,57 @@ export default function CrawlStatusCard({
   const isBusy = ["pending", "processing", "in_progress"].includes(status);
 
   return (
-    <div className="w-full mt-4 animate-in fade-in duration-300">
-      <div className={`rounded-lg p-4 ${isBusy ? "bg-blue-50 border-blue-100" : "bg-gray-50 border-gray-100"} border`}>
-        <div className="flex items-start gap-3">
-          <div className="flex-shrink-0">
-            {isBusy ? (
-              <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
-            ) : (
-              <Globe className="w-6 h-6 text-gray-600" />
-            )}
-          </div>
+    <div style={{ width: "100%", marginTop: 16 }}>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
-          <div className="flex-1">
-            <h4 className={`text-sm font-medium ${isBusy ? "text-blue-900" : "text-gray-900"} mb-1`}>
-              {isBusy ? "Preparing to crawl your website" : "Crawl status"}
-            </h4>
+      {/* Info card — primary-50 bg when busy, neutral-50 when idle */}
+      <div style={{
+        borderRadius: 8,
+        padding: 16,
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 12,
+        backgroundColor: isBusy ? tokens.primary[50] : tokens.neutral[50],
+        border: `1px solid ${isBusy ? tokens.primary[200] : tokens.neutral[200]}`,
+      }}>
+        {/* Icon — spinning loader or globe */}
+        <div style={{ flexShrink: 0 }}>
+          {isBusy ? (
+            <div style={{
+              width: 24, height: 24,
+              borderRadius: "50%",
+              border: `3px solid ${tokens.primary[500]}`,
+              borderTopColor: "transparent",
+              animation: "spin 0.8s linear infinite",
+            }} />
+          ) : (
+            <Globe size={24} color={tokens.neutral[500]} />
+          )}
+        </div>
 
-            <p className={`text-xs leading-relaxed ${isBusy ? "text-blue-700" : "text-gray-700"}`}>
-              {isBusy
-                ? queuedMessage + " Once started, you'll see pages appearing below in real-time."
-                : "Your crawl is idle. You can start or update a crawl by adding your website."}
-            </p>
-          </div>
+        <div style={{ flex: 1 }}>
+          {/* H6: 16px / 600 */}
+          <h4 style={{
+            fontSize: "1rem",
+            fontWeight: 600,
+            color: isBusy ? tokens.primary[700] : tokens.neutral[700],
+            margin: "0 0 4px",
+            lineHeight: 1.5,
+          }}>
+            {isBusy ? "Preparing to crawl your website" : "Crawl status"}
+          </h4>
+
+          {/* Body Small */}
+          <p style={{
+            fontSize: "0.875rem",
+            color: isBusy ? tokens.primary[600] : tokens.neutral[500],
+            margin: 0,
+            lineHeight: 1.6,
+          }}>
+            {isBusy
+              ? `${queuedMessage} Once started, you'll see pages appearing below in real-time.`
+              : "Your crawl is idle. You can start or update a crawl by adding your website."}
+          </p>
         </div>
       </div>
     </div>
