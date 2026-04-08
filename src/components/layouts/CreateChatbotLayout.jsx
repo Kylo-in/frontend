@@ -1,4 +1,30 @@
 // src/components/layouts/CreateChatbotLayout.jsx
+//
+// Migrated from hardcoded Tailwind colors → Kylo design system.
+//
+// BEFORE → AFTER
+// ──────────────────────────────────────────────────────────────
+//  bg-[#f9fafb]           → bg-neutral-50
+//  bg-[#0D7FFF]           → bg-primary-500
+//  border-[#0D7FFF]       → border-primary-500
+//  border-gray-200        → border-neutral-200
+//  bg-gray-50             → bg-neutral-50
+//  bg-gray-100            → bg-neutral-100
+//  bg-gray-200            → bg-neutral-200
+//  bg-gray-300            → bg-neutral-300
+//  text-gray-900          → text-neutral-800
+//  text-gray-800          → text-neutral-700
+//  text-gray-500          → text-neutral-500
+//  text-gray-400          → text-neutral-400
+//  text-red-600           → text-error
+//  text-xl font-semibold  → text-h5 font-semibold  (20px = h5)
+//  text-sm                → text-body-small
+//  text-xs                → text-caption
+//  bg-emerald-500         → bg-success   (#10B981 — exact match)
+//  bg-emerald-400         → bg-success   (no success-light variant needed here)
+//  shadow-md              → shadow-md    (already correct token key)
+// ──────────────────────────────────────────────────────────────
+
 import React, {
   createContext,
   useCallback,
@@ -19,37 +45,31 @@ export default function CreateChatbotLayout() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Name states
   const [chatbotName, setChatbotName] = useState("Customer Support Bot");
   const [isEditingName, setIsEditingName] = useState(false);
   const [isNameSaving, setIsNameSaving] = useState(false);
   const [isNameLoading, setIsNameLoading] = useState(false);
   const [nameError, setNameError] = useState("");
-  
-  // Error state for chatbot not found
   const [chatbotNotFound, setChatbotNotFound] = useState(false);
 
-  // Steps depend on whether we are in "create" flow or "edit existing bot" flow
   const steps = useMemo(
     () =>
       chatbotId
         ? [
-            { id: 1, name: "Setup", icon: Globe, route: "train" },
-            { id: 2, name: "Customize", icon: Upload, route: "customize" },
-            { id: 3, name: "Embed Widget", icon: Sparkles, route: "embed" },
+            { id: 1, name: "Setup",        icon: Globe,     route: "train"     },
+            { id: 2, name: "Customize",    icon: Upload,    route: "customize" },
+            { id: 3, name: "Embed Widget", icon: Sparkles,  route: "embed"     },
           ]
         : [
-            { id: 1, name: "Setup", icon: Globe, route: "website" },
-            { id: 2, name: "Customize", icon: Upload, route: "customize" },
-            { id: 3, name: "Embed Widget", icon: Sparkles, route: "embed" },
+            { id: 1, name: "Setup",        icon: Globe,     route: "website"   },
+            { id: 2, name: "Customize",    icon: Upload,    route: "customize" },
+            { id: 3, name: "Embed Widget", icon: Sparkles,  route: "embed"     },
           ],
     [chatbotId]
   );
 
-  // Active step derived from current pathname (router-driven)
   const [activeStep, setActiveStep] = useState(steps[0].id);
 
-  // Map pathname to step using the actual step.route
   useEffect(() => {
     const path = location.pathname.toLowerCase();
     const matched = steps.find((step) =>
@@ -66,24 +86,21 @@ export default function CreateChatbotLayout() {
     navigate(`${basePath}/${step.route}`);
   }, [steps, basePath, navigate]);
 
-  // Fetch chatbot when chatbotId exists
   const fetchChatbot = useCallback(async () => {
     if (!chatbotId) return;
     setIsNameLoading(true);
     setNameError("");
     setChatbotNotFound(false);
-    
+
     try {
       const data = await getChatbotById(chatbotId);
-      if (data && data.name) {
+      if (data?.name) {
         setChatbotName(data.name);
-      } else if (data && data.chatbot && data.chatbot.name) {
+      } else if (data?.chatbot?.name) {
         setChatbotName(data.chatbot.name);
       }
     } catch (err) {
       console.error("Failed to load chatbot:", err);
-      
-      // Check if it's a 404 error
       if (isChatbotNotFoundError(err)) {
         setChatbotNotFound(true);
       } else {
@@ -94,29 +111,23 @@ export default function CreateChatbotLayout() {
     }
   }, [chatbotId]);
 
-  useEffect(() => {
-    fetchChatbot();
-  }, [fetchChatbot]);
+  useEffect(() => { fetchChatbot(); }, [fetchChatbot]);
 
   const handleNameChange = useCallback((e) => setChatbotName(e.target.value), []);
 
   const saveChatbotName = useCallback(async (newName) => {
     if (!chatbotId) return;
     const trimmed = (newName || "").trim();
-    if (!trimmed) {
-      setNameError("Name cannot be empty");
-      return;
-    }
+    if (!trimmed) { setNameError("Name cannot be empty"); return; }
     setIsNameSaving(true);
     setNameError("");
-    
+
     try {
       await updateChatbot(chatbotId, { name: trimmed });
       setChatbotName(trimmed);
       setIsEditingName(false);
     } catch (err) {
       console.error("Failed to save chatbot name:", err);
-      
       if (isChatbotNotFoundError(err)) {
         setChatbotNotFound(true);
       } else {
@@ -153,28 +164,30 @@ export default function CreateChatbotLayout() {
     }
   }, [fetchChatbot]);
 
-  // ✅ Memoize context value to prevent unnecessary re-renders
   const contextValue = useMemo(() => ({
     chatbotId,
-    setChatbotNotFound
-  }), [chatbotId]); // ✅ setChatbotNotFound is from useState, so it's stable
+    setChatbotNotFound,
+  }), [chatbotId]);
 
-  // Show 404 page if chatbot not found
   if (chatbotNotFound) {
     return <ChatbotNotFound chatbotId={chatbotId} />;
   }
 
   return (
     <ChatbotContext.Provider value={contextValue}>
-      <div className="min-h-screen bg-[#f9fafb]">
+      <div className="min-h-screen bg-neutral-50">
         <div className="max-w-7xl mx-auto">
-          {/* Chatbot Header */}
-          <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-5">
+
+          {/* ── Chatbot Header ────────────────────────────────────── */}
+          <div className="bg-white border border-neutral-200 rounded-xl shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-5">
+
             {/* Left: Bot Info */}
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-[#0D7FFF] shadow-md">
+              {/* Bot avatar — bg-primary-500 replaces hardcoded #0D7FFF */}
+              <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-primary-500 shadow-md">
                 <Bot className="w-7 h-7 text-white" strokeWidth={2} />
               </div>
+
               <div>
                 {isEditingName ? (
                   <div className="flex items-center gap-2">
@@ -186,62 +199,64 @@ export default function CreateChatbotLayout() {
                       onKeyDown={handleKeyDown}
                       autoFocus
                       disabled={isNameSaving}
-                      className="text-xl font-semibold text-gray-900 border-b-2 border-[#0D7FFF] focus:outline-none bg-transparent px-1 -ml-1"
+                      className="text-h5 font-semibold text-neutral-800 border-b-2 border-primary-500 focus:outline-none bg-transparent px-1 -ml-1"
                     />
                     {isNameSaving && (
-                      <span className="text-sm text-gray-500">Saving...</span>
+                      <span className="text-body-small text-neutral-500">Saving…</span>
                     )}
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 group">
-                    <h2 className="text-xl font-semibold text-gray-900 tracking-tight">
-                      {isNameLoading ? "Loading..." : chatbotName}
+                    <h2 className="text-h5 font-semibold text-neutral-800 tracking-tight">
+                      {isNameLoading ? "Loading…" : chatbotName}
                     </h2>
                     <button
                       onClick={handleEditClick}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1.5 rounded-md hover:bg-gray-100"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1.5 rounded-md hover:bg-neutral-100"
                       aria-label="Edit chatbot name"
                     >
-                      <Pencil size={15} className="text-gray-400" />
+                      <Pencil size={15} className="text-neutral-400" />
                     </button>
                   </div>
                 )}
-                <p className="text-sm text-gray-500 mt-1 font-medium">
+
+                <p className="text-body-small text-neutral-500 mt-1 font-medium">
                   Setup in progress
                 </p>
 
                 {nameError && (
-                  <p className="text-xs text-red-600 mt-2">{nameError}</p>
+                  <p className="text-caption text-error mt-2">{nameError}</p>
                 )}
               </div>
             </div>
 
-            {/* Right: Steps */}
-            <div className="flex items-center bg-gray-50 rounded-full border border-gray-200 px-1.5 py-1.5 shadow-inner">
+            {/* Right: Steps pill */}
+            <div className="flex items-center bg-neutral-50 rounded-full border border-neutral-200 px-1.5 py-1.5 shadow-inner">
               {steps.map((step, index) => {
                 const Icon = step.icon;
-                const isActive = activeStep === step.id;
+                const isActive    = activeStep === step.id;
                 const isCompleted = activeStep > step.id;
 
                 return (
                   <React.Fragment key={step.id}>
                     <button
                       onClick={() => goToStepRoute(step.id)}
-                      className={`flex items-center gap-2.5 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 ${
+                      className={`flex items-center gap-2.5 px-5 py-2 rounded-full text-body-small font-semibold transition-all duration-300 ${
                         isActive
-                          ? "bg-[#0D7FFF] text-white shadow-md scale-105"
+                          ? "bg-primary-500 text-white shadow-md scale-105"
                           : isCompleted
-                          ? "text-gray-800 hover:bg-gray-100"
-                          : "text-gray-500 hover:bg-gray-100"
+                          ? "text-neutral-700 hover:bg-neutral-100"
+                          : "text-neutral-500 hover:bg-neutral-100"
                       }`}
                     >
+                      {/* Step icon bubble */}
                       <div
                         className={`w-5 h-5 flex items-center justify-center rounded-full transition-all duration-300 ${
                           isCompleted
-                            ? "bg-emerald-500 text-white"
+                            ? "bg-success text-white"
                             : isActive
                             ? "bg-white/30 text-white"
-                            : "bg-gray-200 text-gray-500"
+                            : "bg-neutral-200 text-neutral-500"
                         }`}
                       >
                         {isCompleted ? (
@@ -250,15 +265,15 @@ export default function CreateChatbotLayout() {
                           <Icon size={13} strokeWidth={2.5} />
                         )}
                       </div>
+
                       <span className="whitespace-nowrap">{step.name}</span>
                     </button>
 
+                    {/* Connector line between steps */}
                     {index < steps.length - 1 && (
                       <div
                         className={`w-4 h-0.5 mx-1 rounded-full transition-colors duration-300 ${
-                          activeStep > step.id
-                            ? "bg-emerald-400"
-                            : "bg-gray-300"
+                          activeStep > step.id ? "bg-success" : "bg-neutral-300"
                         }`}
                       />
                     )}
@@ -268,10 +283,11 @@ export default function CreateChatbotLayout() {
             </div>
           </div>
 
-          {/* Step Content */}
-          <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-8">
+          {/* ── Step Content ──────────────────────────────────────── */}
+          <div className="bg-white border border-neutral-200 rounded-xl shadow-sm p-8">
             <Outlet />
           </div>
+
         </div>
       </div>
     </ChatbotContext.Provider>

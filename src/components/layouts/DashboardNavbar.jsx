@@ -1,47 +1,42 @@
+// src/components/layouts/DashboardNavbar.jsx
+//
+// Migrated from hardcoded Tailwind colors → Kylo design system.
+//
+// BEFORE → AFTER
+// ──────────────────────────────────────────────────────────────
+//  border-gray-100                              → border-neutral-200
+//  text-gray-700                                → text-neutral-700
+//  bg-gradient-to-br from-blue-600 to-indigo-600 → bg-primary-500
+//      Gradients on avatars are off-brand — buttons.primary uses
+//      solid bg-primary-500, avatar should match.
+//  text-gray-900                                → text-neutral-800
+//  text-gray-500                                → text-neutral-500
+//  hover:bg-gray-50                             → hover:bg-neutral-50
+//  shadow-lg                                    → shadow-lg  (token key unchanged)
+//  text-red-600                                 → text-error
+//  hover:bg-red-50                              → hover:bg-error-light
+//  text-sm                                      → text-body-small
+// ──────────────────────────────────────────────────────────────
+
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Menu,
-  X,
-  LogOut,
-  User,
-  Flag,
-  FileText,
-  HelpCircle,
-} from "lucide-react";
+import { Menu, X, LogOut, User, Flag, FileText, HelpCircle } from "lucide-react";
 import logo from "../../assets/kylo-logo.png";
 import { useAuth } from "../../context/AuthContext";
 
 const DROPDOWN_ITEMS = [
-  {
-    icon: User,
-    label: "Your profile",
-    path: "/profile",
-  },
-  {
-    icon: Flag,
-    label: "Feature flags",
-    path: "/feature-flags",
-  },
-  {
-    icon: FileText,
-    label: "Terms & policies",
-    path: "/terms",
-  },
-  {
-    icon: HelpCircle,
-    label: "Help",
-    path: "/help",
-  },
+  { icon: User,      label: "Your profile",    path: "/profile"       },
+  { icon: Flag,      label: "Feature flags",   path: "/feature-flags" },
+  { icon: FileText,  label: "Terms & policies", path: "/terms"        },
+  { icon: HelpCircle, label: "Help",           path: "/help"          },
 ];
 
 export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const navigate = useNavigate();
+  const navigate    = useNavigate();
   const { user, logout } = useAuth();
 
-  // === Close dropdown when clicking outside ===
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -52,77 +47,63 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // === Get first character initial from name or email ===
   const getInitial = () => {
     if (!user) return "U";
     if (user.full_name) return user.full_name.charAt(0).toUpperCase();
-    if (user.email) return user.email.charAt(0).toUpperCase();
+    if (user.email)     return user.email.charAt(0).toUpperCase();
     return "U";
   };
 
-  const userName = user?.full_name || user?.name || "User";
+  const userName  = user?.full_name || user?.name || "User";
   const userEmail = user?.email || "user@example.com";
 
-  const handleNavItem = (path) => {
-    setDropdownOpen(false);
-    navigate(path);
-  };
-
-  const handleLogout = () => {
-    setDropdownOpen(false);
-    logout();
-  };
+  const handleNavItem = (path) => { setDropdownOpen(false); navigate(path); };
+  const handleLogout  = ()     => { setDropdownOpen(false); logout(); };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-100">
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-neutral-200">
       <div className="flex items-center justify-between px-4 sm:px-6 h-[60px]">
 
-        {/* === Left: Sidebar Toggle + Desktop Logo === */}
+        {/* ── Left: Sidebar Toggle + Desktop Logo ── */}
         <div className="flex items-center gap-3">
-          {/* Mobile Sidebar Toggle */}
+
+          {/* Mobile sidebar toggle */}
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setSidebarOpen(!sidebarOpen);
-            }}
+            onClick={(e) => { e.stopPropagation(); setSidebarOpen(!sidebarOpen); }}
             data-sidebar-toggle
             className="relative md:hidden p-1.5 z-[100]"
             aria-label={sidebarOpen ? "Close menu" : "Open menu"}
           >
-            <div
-              className={`absolute transition-all duration-500 ease-in-out ${
-                sidebarOpen
-                  ? "opacity-0 scale-0 rotate-90"
-                  : "opacity-100 scale-100 rotate-0"
-              }`}
-            >
-              <Menu className="w-5 h-5 text-gray-700" />
+            <div className={`absolute transition-all duration-500 ease-in-out ${
+              sidebarOpen
+                ? "opacity-0 scale-0 rotate-90"
+                : "opacity-100 scale-100 rotate-0"
+            }`}>
+              <Menu className="w-5 h-5 text-neutral-700" />
             </div>
-            <div
-              className={`transition-all duration-500 ease-in-out ${
-                sidebarOpen
-                  ? "opacity-100 scale-100 rotate-0"
-                  : "opacity-0 scale-0 -rotate-90"
-              }`}
-            >
-              <X className="w-5 h-5 text-gray-700" />
+            <div className={`transition-all duration-500 ease-in-out ${
+              sidebarOpen
+                ? "opacity-100 scale-100 rotate-0"
+                : "opacity-0 scale-0 -rotate-90"
+            }`}>
+              <X className="w-5 h-5 text-neutral-700" />
             </div>
           </button>
 
-          {/* Desktop Logo */}
+          {/* Desktop logo */}
           <img
-            src={logo}
+            // src={logo}
             alt="Kylo Logo"
             className="h-12 w-auto object-contain hidden md:block"
           />
         </div>
 
-        {/* === Center: Mobile Logo === */}
+        {/* ── Center: Mobile Logo ── */}
         <div className="absolute left-1/2 -translate-x-1/2 md:hidden">
           <img src={logo} alt="Kylo Logo" className="h-8 w-auto object-contain" />
         </div>
 
-        {/* === Right: Avatar + Dropdown === */}
+        {/* ── Right: Avatar + Dropdown ── */}
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setDropdownOpen((prev) => !prev)}
@@ -130,28 +111,29 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
             aria-label="Open user menu"
             aria-expanded={dropdownOpen}
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-sm font-medium uppercase select-none">
+            {/* Avatar — solid bg-primary-500 replaces off-brand gradient */}
+            <div className="w-8 h-8 rounded-full bg-primary-500 text-white flex items-center justify-center text-body-small font-medium uppercase select-none">
               {getInitial()}
             </div>
           </button>
 
-          {/* Dropdown Menu */}
+          {/* Dropdown */}
           {dropdownOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-100 py-2 z-50">
+            <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-neutral-200 py-2 z-50">
 
-              {/* User Info */}
-              <div className="px-4 py-3 border-b border-gray-100">
-                <p className="text-sm font-semibold text-gray-900 truncate">{userName}</p>
-                <p className="text-sm text-gray-500 truncate">{userEmail}</p>
+              {/* User info */}
+              <div className="px-4 py-3 border-b border-neutral-200">
+                <p className="text-body-small font-semibold text-neutral-800 truncate">{userName}</p>
+                <p className="text-body-small text-neutral-500 truncate">{userEmail}</p>
               </div>
 
-              {/* Nav Items */}
+              {/* Nav items */}
               <div className="py-1">
                 {DROPDOWN_ITEMS.map(({ icon: Icon, label, path }) => (
                   <button
                     key={label}
                     onClick={() => handleNavItem(path)}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-body-small text-neutral-700 hover:bg-neutral-50 transition-all duration-200"
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span>{label}</span>
@@ -160,18 +142,20 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
               </div>
 
               {/* Logout */}
-              <div className="border-t border-gray-100 pt-1">
+              <div className="border-t border-neutral-200 pt-1">
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition"
+                  className="w-full flex items-center gap-3 px-4 py-2 text-body-small text-error hover:bg-error-light transition-all duration-200"
                 >
                   <LogOut className="w-4 h-4 shrink-0" />
                   <span>Log out</span>
                 </button>
               </div>
+
             </div>
           )}
         </div>
+
       </div>
     </header>
   );

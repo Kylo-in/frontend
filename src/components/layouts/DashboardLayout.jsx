@@ -1,3 +1,15 @@
+// src/components/layouts/DashboardLayout.jsx
+//
+// Migrated from hardcoded Tailwind colors → Kylo design system.
+//
+// BEFORE → AFTER
+// ──────────────────────────────────────────────────────────────
+//  bg-gray-50  → bg-neutral-50
+// ──────────────────────────────────────────────────────────────
+//
+// md:ml-16 / md:ml-64 are layout spacing values, not color
+// tokens — they stay as-is.
+
 import React, { useState, useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import DashboardSidebar from "./DashboardSidebar";
@@ -7,17 +19,15 @@ import { useAuth } from "../../context/AuthContext";
 import kyloAPI from "../../api/axiosClient";
 
 export default function DashboardLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(false);
-  const { user, setUser } = useAuth();
+  const [sidebarOpen, setSidebarOpen]   = useState(false);
+  const [collapsed, setCollapsed]       = useState(false);
+  const [showWelcome, setShowWelcome]   = useState(false);
+  const { user, setUser }               = useAuth();
 
-  // ✅ Show welcome modal on first login
   useEffect(() => {
-    // Debug logging
     console.log('🔍 User data:', user);
     console.log('🔍 is_first_login:', user?.is_first_login);
-    
+
     if (user?.is_first_login === true) {
       console.log('✅ Showing welcome modal');
       setShowWelcome(true);
@@ -26,11 +36,8 @@ export default function DashboardLayout() {
 
   const handleCloseWelcome = async () => {
     setShowWelcome(false);
-    
-    // Update local state immediately
     setUser((prev) => ({ ...prev, is_first_login: false }));
 
-    // Tell backend the modal was shown
     try {
       await kyloAPI.post("/auth/first-login-complete/");
       console.log('✅ First login marked complete on backend');
@@ -40,8 +47,11 @@ export default function DashboardLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <DashboardNavbar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+    <div className="min-h-screen bg-neutral-50">
+      <DashboardNavbar
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={setSidebarOpen}
+      />
 
       <div className="flex">
         <DashboardSidebar
@@ -60,8 +70,9 @@ export default function DashboardLayout() {
         </main>
       </div>
 
-      {/* 🌟 Welcome Modal */}
-      {showWelcome && <WelcomeModal onClose={handleCloseWelcome} user={user} />}
+      {showWelcome && (
+        <WelcomeModal onClose={handleCloseWelcome} user={user} />
+      )}
     </div>
   );
 }

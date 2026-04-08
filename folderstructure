@@ -1,180 +1,148 @@
-# KYLO Frontend - Repository Structure
-
-## 📁 Project Root Configuration Files
-
-```
-kylo/frontend/
-├── .env                          # Environment variables
-├── .git/                         # Git repository
-├── .gitignore                    # Git ignore rules
-├── eslint.config.js              # ESLint configuration
-├── index.html                    # HTML entry point
-├── package.json                  # Project dependencies & scripts
-├── package-lock.json             # Locked dependency versions
-├── postcss.config.js             # PostCSS configuration
-├── tailwind.config.js            # Tailwind CSS configuration
-├── vite.config.js                # Vite build tool configuration
-├── README.md                     # Project documentation
-├── folderstructure               # This file - folder structure documentation
-└── node_modules/                 # Installed dependencies
-```
+# KYLO Frontend — Repository Structure (v1.1)
 
 ---
-
-## 📂 Source Directory Structure (`src/`)
-
-### 🎯 Root Level Files
-
-```
-src/
-├── main.jsx                      # Application entry point (React bootstrap)
-├── App.jsx                       # Root component
-├── App.css                       # Root application styles
-├── index.css                     # Global styles
-```
-
-### 📡 API Layer (`src/api/`)
-
-Centralized API integration and Axios configuration.
-
-```
-src/api/
-├── axiosClient.js                # Axios instance configuration
-├── authAPI.js                    # Authentication API endpoints
-├── chatbotAPI.js                 # Chatbot API endpoints
-├── websiteAPI.js                 # Website API endpoints
-└── analyticsAPI.js               # Analytics API endpoints
-```
-
-### 🖼️ Assets (`src/assets/`)
-
-Static files and media resources.
-
-```take a look at the whole repository and update the folderstructure with the latest file strcuture in the repo
-src/assets/
-├── favicon.svg                   # Favicon
-├── logo.svg                      # Logo (SVG)
-├── kylo-logo.png                 # Logo (PNG)
-└── jennifer.jpg                  # Sample/profile image
-```
-
-### 🧩 Components (`src/components/`)
-
-Reusable React components organized by type.
-
-```
-src/components/
-│
-├── layouts/                      # Layout wrapper components
-│   ├── AuthLayout.jsx            # Authentication pages layout
-│   ├── CreateChatbotLayout.jsx   # Chatbot creation flow layout
-│   ├── DashboardLayout.jsx       # Main dashboard layout
-│   ├── DashboardNavbar.jsx       # Top navigation bar
-│   └── DashboardSidebar.jsx      # Side navigation menu
-│
-├── pages/                        # Page-specific components
-│   └── dashboard/
-│       └── chatbot/
-│           └── WebsitePagesList.jsx  # Display list of website pages
-│
-├── ui/                           # Reusable UI components
-│   └── WelcomeModal.jsx          # Welcome modal component
-│
-├── charts/                       # (Empty - Reserved for chart components)
-└── forms/                        # (Empty - Reserved for form components)
-```
-
-### 📦 Context (`src/context/`)
-
-React Context API for state management.
-
-```
-````md
-# KYLO Frontend — Repository Structure (up-to-date)
 
 ## 📁 Project Root
 
 ```
 kylo/frontend/
+├── .env                     # Environment variables (gitignored)
 ├── .gitignore
-├── .git/
-├── README.md
 ├── eslint.config.js
-├── index.html
-├── postcss.config.js
-├── tailwind.config.js
-├── vite.config.js
+├── index.html               # HTML entry point
 ├── package.json
-├── folderstructure        # This file (updated)
+├── package-lock.json
+├── postcss.config.js
+├── tailwind.config.js       # Maps design tokens → Tailwind classes
+├── vite.config.js
+├── README.md
+├── folderstructure          # This file
 └── src/
 ```
 
 ---
 
-## 📂 Source Directory (`src/`)
+## 📂 `src/` — Source Directory
 
-### 🔹 Top-level files
+### Top-level files
 
 ```
 src/
-├── main.jsx               # React entry
-├── App.jsx                # Root component
-├── App.css                # App styles
-└── index.css              # Global styles
+├── main.jsx        # React bootstrap
+├── App.jsx         # Root component + router
+├── App.css
+└── index.css       # Global base styles (Tailwind @base / @components)
 ```
 
-### 📡 API Layer (`src/api/`)
+---
+
+### 🎨 `src/config/` — Design System
+
+The **single source of truth** for all visual design decisions.
+Nothing in this directory is a React component.
+
+```
+src/config/
+└── theme.js        # All design tokens, component className strings,
+                    # and animation definitions.
+                    #
+                    # Consumed in two ways:
+                    #
+                    # 1. tailwind.config.js  imports:
+                    #      tokens     → Tailwind color classes
+                    #      shadows    → Tailwind boxShadow classes
+                    #      typography → Tailwind font classes
+                    #      animations → Tailwind animate-* classes
+                    #
+                    # 2. Component files    import:
+                    #      buttons, cards, badges, modal,
+                    #      navigation, tabs, inputs, utils
+                    #      → applied as className strings in JSX
+```
+
+**Rule:** If a value affects visuals (color, size, shadow, motion),
+it lives in `theme.js`. Never hardcode hex values or pixel values
+in component files.
+
+---
+
+### 📡 `src/api/` — API Layer
+
+Centralised Axios configuration and endpoint definitions.
+All API calls go through `axiosClient.js` — never call `fetch`
+or create an Axios instance elsewhere.
 
 ```
 src/api/
-├── axiosClient.js        # Axios instance
-├── authAPI.js            # Auth endpoints
-├── chatbotAPI.js         # Chatbot endpoints
-├── websiteAPI.js         # Website endpoints
-└── analyticsAPI.js       # Analytics endpoints
+├── axiosClient.js     # Axios instance (base URL, interceptors, tokens)
+├── authAPI.js         # Auth endpoints: login, signup, refresh, logout
+├── chatbotAPI.js      # Chatbot CRUD + training endpoints
+├── websiteAPI.js      # Website crawl + pages endpoints
+└── analyticsAPI.js    # Analytics / metrics endpoints
 ```
 
-### 🖼 Assets (`src/assets/`)
+---
+
+### 🖼 `src/assets/` — Static Assets
 
 ```
 src/assets/
 ├── favicon.svg
 ├── logo.svg
 ├── kylo-logo.png
-└── jennifer.jpg
+└── jennifer.jpg      # Placeholder / sample profile image
 ```
 
-### 🧩 Components (`src/components/`)
+---
+
+### 🧩 `src/components/` — Reusable Components
+
+Components here are **shared across pages**. Page-specific components
+live co-located inside `src/pages/` (see below).
 
 ```
 src/components/
-├── layouts/
-│   ├── AuthLayout.jsx
-│   ├── CreateChatbotLayout.jsx
-│   ├── DashboardLayout.jsx
-│   ├── DashboardNavbar.jsx
-│   └── DashboardSidebar.jsx
 │
-├── pages/
+├── layouts/                        # Page-level layout wrappers
+│   ├── AuthLayout.jsx              # Wraps auth pages (login, signup…)
+│   ├── CreateChatbotLayout.jsx     # Wraps the multi-step chatbot flow
+│   ├── DashboardLayout.jsx         # Main authenticated shell
+│   ├── DashboardNavbar.jsx         # Top navigation bar
+│   └── DashboardSidebar.jsx        # Side navigation menu
+│
+├── ui/                             # Generic UI primitives
+│   └── WelcomeModal.jsx
+│
+├── pages/                          # Shared page sub-components
 │   └── dashboard/
 │       └── chatbot/
-           └── WebsitePagesList.jsx
+│           └── WebsitePagesList.jsx
 │
-├── ui/
-│   └── WelcomeModal.jsx
+├── charts/                         # (Reserved — chart components)
+└── forms/                          # (Reserved — shared form components)
 ```
 
-### 📦 Context (`src/context/`)
+---
+
+### 📦 `src/context/` — Global State
 
 ```
 src/context/
-└── AuthContext.jsx
+└── AuthContext.jsx    # Auth state: user, token, login(), logout()
+                       # Wrap at App level; consume with useAuth()
 ```
 
-### 📄 Pages (`src/pages/`)
+---
+
+### 📄 `src/pages/` — Page Components
+
+Route-level components. Each top-level folder matches a route group.
+Page-specific sub-components and hooks live **co-located** here
+(not in `src/components/`).
 
 ```
 src/pages/
+│
 ├── auth/
 │   ├── Login.jsx
 │   ├── Signup.jsx
@@ -182,69 +150,99 @@ src/pages/
 │   └── VerifyEmail.jsx
 │
 └── dashboard/
-    ├── index.jsx
-    └── create-chatbot/
-        ├── Step1Website.jsx
-        ├── step1/
-        │   ├── components/
-        │   │   ├── ActionButtons.jsx
-        │   │   ├── AlreadyTrainedCard.jsx
-        │   │   ├── CrawlStatusCard.jsx
-        │   │   ├── TrainingProgress.jsx
-        │   │   ├── WebsiteHeader.jsx
-        │   │   └── WebsiteInput.jsx
-        │   └── hooks/
-        │       ├── useCrawlPolling.js
-        │       ├── useTrainingJob.js
-        │       ├── useWebsiteData.js
-        │       └── useWebsiteForm.js
+    ├── index.jsx                         # Dashboard home / overview
+    │
+    └── create-chatbot/                   # Multi-step chatbot creation flow
+        ├── CrawlingProgress.jsx          # Shared progress screen (used by steps)
         │
-        ├── Step2Customize.jsx
-        ├── step2/
-        │   └── components/
-        │       ├── CustomizePanel.jsx
-        │       ├── FullPagePreview.jsx
-        │       ├── TrainingRequired.jsx
-        │       ├── WidgetHeader.jsx
-        │       ├── WidgetLoading.jsx
-        │       ├── WidgetPreview.jsx
-        │       └── WidgetTabs.jsx
+        ├── Step1Website.jsx              # Step 1 — route entry point
+        └── step1/                        # Step 1 — co-located parts
+            ├── components/
+            │   ├── WebsiteInput.jsx
+            │   ├── WebsiteHeader.jsx
+            │   ├── CrawlStatusCard.jsx
+            │   ├── TrainingProgress.jsx
+            │   ├── AlreadyTrainedCard.jsx
+            │   └── ActionButtons.jsx
+            └── hooks/
+                ├── useWebsiteForm.js
+                ├── useWebsiteData.js
+                ├── useCrawlPolling.js
+                └── useTrainingJob.js
+            └── utils/
+                └── validateUrl.js
         │
-        ├── Step3EmbedWidget.jsx
-        └── CrawlingProgress.jsx
-```
-
-Notes:
-- Step2 is implemented as `Step2Customize.jsx` (not `Step2Documents.jsx`)
-- Step3 file is `Step3EmbedWidget.jsx` (embed-specific)
-
-### 🛣 Routes (`src/routes/`)
-
-```
-src/routes/
-├── ProtectedRoute.jsx
-└── PublicRoute.jsx
-```
-
-### 🔧 Services (`src/services/`)
-
-```
-src/services/
-├── tokenService.js
-├── storageService.js
-└── dateService.js
-```
-
-### 🧰 Utilities and Helpers
-
-```
-src/pages/dashboard/create-chatbot/step1/utils/validateUrl.js
+        ├── Step2Customize.jsx            # Step 2 — route entry point
+        └── step2/                        # Step 2 — co-located parts
+            └── components/
+                ├── CustomizePanel.jsx
+                ├── WidgetPreview.jsx
+                ├── WidgetHeader.jsx
+                ├── WidgetTabs.jsx
+                ├── WidgetLoading.jsx
+                ├── FullPagePreview.jsx
+                └── TrainingRequired.jsx
+        │
+        └── Step3EmbedWidget.jsx          # Step 3 — embed code screen
 ```
 
 ---
 
-## 📊 Summary
+### 🛣 `src/routes/` — Route Guards
 
-This repo is a React + Vite application using Tailwind CSS; it includes a dashboard with a multi-step chatbot creation flow, centralized API modules, Auth context, route guards, and small utility services.
+```
+src/routes/
+├── ProtectedRoute.jsx    # Redirects to /login if no valid session
+└── PublicRoute.jsx       # Redirects to /dashboard if already authed
+```
 
-````
+---
+
+### 🔧 `src/services/` — Utility Services
+
+Thin, stateless helpers. No React — pure JS functions.
+
+```
+src/services/
+├── tokenService.js      # get/set/clear access + refresh tokens
+├── storageService.js    # localStorage / sessionStorage wrappers
+└── dateService.js       # Date formatting + relative time helpers
+```
+
+---
+
+## 🗺 Data Flow Summary
+
+```
+theme.js
+  │
+  ├── tailwind.config.js     (colors, shadows, fonts, animations)
+  │       ↓
+  │   Tailwind CSS classes available everywhere via className=""
+  │
+  └── Component files        (buttons, cards, badges, inputs, etc.)
+          ↓
+      className strings applied directly in JSX
+```
+
+```
+AuthContext
+  └── useAuth() hook → consumed by pages, layouts, ProtectedRoute
+
+axiosClient.js
+  └── imported by *API.js files → called from hooks in pages/
+```
+
+---
+
+## 📏 Conventions
+
+| Concern | Rule |
+|---|---|
+| Design values | Always in `theme.js` — never hardcoded in components |
+| Tailwind classes | Defined by `tailwind.config.js` importing from `theme.js` |
+| Component styles | Import named exports from `theme.js` and spread into `className` |
+| Page-specific code | Co-locate inside `src/pages/<route>/` not in `src/components/` |
+| Shared components | Live in `src/components/` only if used by 2+ pages |
+| API calls | All go through `axiosClient.js` — no raw `fetch` in components |
+| Global state | `AuthContext` only — no Redux, no Zustand unless explicitly added |
