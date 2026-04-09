@@ -1,29 +1,5 @@
 // src/components/layouts/CreateChatbotLayout.jsx
-//
-// Migrated from hardcoded Tailwind colors → Kylo design system.
-//
-// BEFORE → AFTER
-// ──────────────────────────────────────────────────────────────
-//  bg-[#f9fafb]           → bg-neutral-50
-//  bg-[#0D7FFF]           → bg-primary-500
-//  border-[#0D7FFF]       → border-primary-500
-//  border-gray-200        → border-neutral-200
-//  bg-gray-50             → bg-neutral-50
-//  bg-gray-100            → bg-neutral-100
-//  bg-gray-200            → bg-neutral-200
-//  bg-gray-300            → bg-neutral-300
-//  text-gray-900          → text-neutral-800
-//  text-gray-800          → text-neutral-700
-//  text-gray-500          → text-neutral-500
-//  text-gray-400          → text-neutral-400
-//  text-red-600           → text-error
-//  text-xl font-semibold  → text-h5 font-semibold  (20px = h5)
-//  text-sm                → text-body-small
-//  text-xs                → text-caption
-//  bg-emerald-500         → bg-success   (#10B981 — exact match)
-//  bg-emerald-400         → bg-success   (no success-light variant needed here)
-//  shadow-md              → shadow-md    (already correct token key)
-// ──────────────────────────────────────────────────────────────
+// Redesigned: left-sidebar wizard layout matching Cognitive Architect reference
 
 import React, {
   createContext,
@@ -33,10 +9,11 @@ import React, {
   useState,
 } from "react";
 import { Outlet, useParams, useLocation, useNavigate } from "react-router-dom";
-import { Globe, Upload, Sparkles, Check, Bot, Pencil } from "lucide-react";
+import { Bot, Pencil, Layers, Cpu, Rocket, Settings, HelpCircle, Eye, Check, Globe } from "lucide-react";
 import { getChatbotById, updateChatbot } from "../../api/chatbotAPI";
 import { isChatbotNotFoundError } from "../../utils/apiErrorHandler";
 import ChatbotNotFound from "../errors/ChatbotNotFound";
+import { tokens } from "../../tokens";
 
 export const ChatbotContext = createContext(null);
 
@@ -45,7 +22,7 @@ export default function CreateChatbotLayout() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [chatbotName, setChatbotName] = useState("Customer Support Bot");
+  const [chatbotName, setChatbotName] = useState("New Assistant");
   const [isEditingName, setIsEditingName] = useState(false);
   const [isNameSaving, setIsNameSaving] = useState(false);
   const [isNameLoading, setIsNameLoading] = useState(false);
@@ -56,15 +33,17 @@ export default function CreateChatbotLayout() {
     () =>
       chatbotId
         ? [
-            { id: 1, name: "Setup",        icon: Globe,     route: "train"     },
-            { id: 2, name: "Customize",    icon: Upload,    route: "customize" },
-            { id: 3, name: "Embed Widget", icon: Sparkles,  route: "embed"     },
-          ]
+          { id: 1, name: "Identity", icon: Bot, route: "identity" },
+          { id: 2, name: "Knowledge", icon: Layers, route: "train" },
+          { id: 3, name: "Behaviors", icon: Cpu, route: "customize" },
+          { id: 4, name: "Deploy", icon: Rocket, route: "embed" },
+        ]
         : [
-            { id: 1, name: "Setup",        icon: Globe,     route: "website"   },
-            { id: 2, name: "Customize",    icon: Upload,    route: "customize" },
-            { id: 3, name: "Embed Widget", icon: Sparkles,  route: "embed"     },
-          ],
+          { id: 1, name: "Identity", icon: Bot, route: "identity" },
+          { id: 2, name: "Knowledge", icon: Layers, route: "website" },
+          { id: 3, name: "Behaviors", icon: Cpu, route: "customize" },
+          { id: 4, name: "Deploy", icon: Rocket, route: "embed" },
+        ],
     [chatbotId]
   );
 
@@ -72,40 +51,34 @@ export default function CreateChatbotLayout() {
 
   useEffect(() => {
     const path = location.pathname.toLowerCase();
-    const matched = steps.find((step) =>
-      path.includes(`/${step.route.toLowerCase()}`)
-    );
+    const matched = steps.find((s) => path.includes(`/${s.route.toLowerCase()}`));
     setActiveStep(matched ? matched.id : steps[0].id);
   }, [location.pathname, steps]);
 
   const basePath = chatbotId ? `/chatbots/${chatbotId}` : "/create-chatbot";
+  const progressPct = ((activeStep - 1) / (steps.length - 1)) * 100;
 
-  const goToStepRoute = useCallback((stepId) => {
-    const step = steps.find((s) => s.id === stepId);
-    if (!step) return;
-    navigate(`${basePath}/${step.route}`);
-  }, [steps, basePath, navigate]);
+  const goToStepRoute = useCallback(
+    (stepId) => {
+      const step = steps.find((s) => s.id === stepId);
+      if (step) navigate(`${basePath}/${step.route}`);
+    },
+    [steps, basePath, navigate]
+  );
 
+  // ── Fetch chatbot name ──────────────────────────────────────
   const fetchChatbot = useCallback(async () => {
     if (!chatbotId) return;
     setIsNameLoading(true);
     setNameError("");
     setChatbotNotFound(false);
-
     try {
       const data = await getChatbotById(chatbotId);
-      if (data?.name) {
-        setChatbotName(data.name);
-      } else if (data?.chatbot?.name) {
-        setChatbotName(data.chatbot.name);
-      }
+      const name = data?.name || data?.chatbot?.name;
+      if (name) setChatbotName(name);
     } catch (err) {
-      console.error("Failed to load chatbot:", err);
-      if (isChatbotNotFoundError(err)) {
-        setChatbotNotFound(true);
-      } else {
-        setNameError("Failed to load chatbot name");
-      }
+      if (isChatbotNotFoundError(err)) setChatbotNotFound(true);
+      else setNameError("Failed to load chatbot name");
     } finally {
       setIsNameLoading(false);
     }
@@ -121,174 +94,245 @@ export default function CreateChatbotLayout() {
     if (!trimmed) { setNameError("Name cannot be empty"); return; }
     setIsNameSaving(true);
     setNameError("");
-
     try {
       await updateChatbot(chatbotId, { name: trimmed });
       setChatbotName(trimmed);
       setIsEditingName(false);
     } catch (err) {
-      console.error("Failed to save chatbot name:", err);
-      if (isChatbotNotFoundError(err)) {
-        setChatbotNotFound(true);
-      } else {
-        setNameError("Failed to save name");
-      }
+      if (isChatbotNotFoundError(err)) setChatbotNotFound(true);
+      else setNameError("Failed to save name");
     } finally {
       setIsNameSaving(false);
     }
   }, [chatbotId]);
 
   const handleNameBlur = useCallback(() => {
-    if (!chatbotId) {
-      setIsEditingName(false);
-      if (!chatbotName.trim()) setChatbotName("Customer Support Bot");
-      return;
-    }
+    if (!chatbotId) { setIsEditingName(false); if (!chatbotName.trim()) setChatbotName("New Assistant"); return; }
     saveChatbotName(chatbotName);
   }, [chatbotId, chatbotName, saveChatbotName]);
 
   const handleEditClick = useCallback(() => {
     setIsEditingName(true);
-    setTimeout(() => {
-      const el = document.querySelector("input[autoFocus]");
-      if (el) el.focus();
-    }, 50);
+    setTimeout(() => document.querySelector("[data-name-input]")?.focus(), 50);
   }, []);
 
   const handleKeyDown = useCallback((e) => {
-    if (e.key === "Enter") {
-      e.currentTarget.blur();
-    } else if (e.key === "Escape") {
-      setIsEditingName(false);
-      fetchChatbot();
-    }
+    if (e.key === "Enter") e.currentTarget.blur();
+    if (e.key === "Escape") { setIsEditingName(false); fetchChatbot(); }
   }, [fetchChatbot]);
 
-  const contextValue = useMemo(() => ({
-    chatbotId,
-    setChatbotNotFound,
-  }), [chatbotId]);
+  const contextValue = useMemo(() => ({ chatbotId, setChatbotNotFound }), [chatbotId]);
 
-  if (chatbotNotFound) {
-    return <ChatbotNotFound chatbotId={chatbotId} />;
-  }
+  if (chatbotNotFound) return <ChatbotNotFound chatbotId={chatbotId} />;
+
+  const primary = tokens.primary;
 
   return (
     <ChatbotContext.Provider value={contextValue}>
-      <div className="min-h-screen bg-neutral-50">
-        <div className="max-w-7xl mx-auto">
+      <style>{`
+        @keyframes slideIn {
+          from { opacity:0; transform:translateX(-6px); }
+          to   { opacity:1; transform:translateX(0);   }
+        }
+        .snav-item { animation: slideIn 280ms ease both; }
+        .snav-item:nth-child(1){ animation-delay:50ms; }
+        .snav-item:nth-child(2){ animation-delay:100ms; }
+        .snav-item:nth-child(3){ animation-delay:150ms; }
+        .snav-item:nth-child(4){ animation-delay:200ms; }
+        .snav-btn:hover { background-color: #F9FAFB !important; }
+        .snav-btn-active { background-color: ${primary[50]} !important; }
+        .preview-btn:hover { background-color: ${primary[50]} !important; }
+      `}</style>
 
-          {/* ── Chatbot Header ────────────────────────────────────── */}
-          <div className="bg-white border border-neutral-200 rounded-xl shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-5">
+      <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F8F9FB" }}>
 
-            {/* Left: Bot Info */}
-            <div className="flex items-center gap-4">
-              {/* Bot avatar — bg-primary-500 replaces hardcoded #0D7FFF */}
-              <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-primary-500 shadow-md">
-                <Bot className="w-7 h-7 text-white" strokeWidth={2} />
+        {/* ════════════════ SIDEBAR ════════════════ */}
+        <aside style={{
+          width: 216,
+          flexShrink: 0,
+          backgroundColor: "#fff",
+          borderRight: "1px solid #E8EAED",
+          display: "flex",
+          flexDirection: "column",
+          position: "sticky",
+          top: 0,
+          height: "100vh",
+          overflowY: "auto",
+        }}>
+
+          {/* Bot card */}
+          <div style={{ padding: "20px 16px 18px", borderBottom: "1px solid #F0F1F3" }}>
+
+            {/* Avatar + name row */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+              <div style={{
+                width: 38, height: 38, borderRadius: 9, flexShrink: 0,
+                background: `linear-gradient(135deg, ${primary[500]} 0%, ${primary[700]} 100%)`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                boxShadow: `0 2px 6px ${primary[200]}`,
+              }}>
+                <Bot size={18} color="#fff" strokeWidth={2} />
               </div>
 
-              <div>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 {isEditingName ? (
-                  <div className="flex items-center gap-2">
+                  <div>
                     <input
+                      data-name-input
                       type="text"
                       value={chatbotName}
                       onChange={handleNameChange}
                       onBlur={handleNameBlur}
                       onKeyDown={handleKeyDown}
-                      autoFocus
                       disabled={isNameSaving}
-                      className="text-h5 font-semibold text-neutral-800 border-b-2 border-primary-500 focus:outline-none bg-transparent px-1 -ml-1"
+                      style={{
+                        width: "100%", fontSize: 13, fontWeight: 600, color: "#111827",
+                        border: "none", borderBottom: `2px solid ${primary[500]}`,
+                        outline: "none", background: "transparent", padding: "1px 0",
+                      }}
                     />
-                    {isNameSaving && (
-                      <span className="text-body-small text-neutral-500">Saving…</span>
-                    )}
+                    {isNameSaving && <span style={{ fontSize: 10, color: "#9CA3AF" }}>Saving…</span>}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 group">
-                    <h2 className="text-h5 font-semibold text-neutral-800 tracking-tight">
+                  <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <span style={{
+                      fontSize: 13, fontWeight: 600, color: "#111827",
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    }}>
                       {isNameLoading ? "Loading…" : chatbotName}
-                    </h2>
-                    <button
-                      onClick={handleEditClick}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1.5 rounded-md hover:bg-neutral-100"
-                      aria-label="Edit chatbot name"
-                    >
-                      <Pencil size={15} className="text-neutral-400" />
+                    </span>
+                    <button onClick={handleEditClick} style={{
+                      background: "none", border: "none", cursor: "pointer",
+                      padding: "2px", borderRadius: 4, color: "#D1D5DB",
+                      display: "flex", alignItems: "center", flexShrink: 0,
+                    }}>
+                      <Pencil size={10} />
                     </button>
                   </div>
                 )}
-
-                <p className="text-body-small text-neutral-500 mt-1 font-medium">
-                  Setup in progress
-                </p>
-
                 {nameError && (
-                  <p className="text-caption text-error mt-2">{nameError}</p>
+                  <p style={{ fontSize: 10, color: "#EF4444", margin: "2px 0 0" }}>{nameError}</p>
                 )}
               </div>
             </div>
 
-            {/* Right: Steps pill */}
-            <div className="flex items-center bg-neutral-50 rounded-full border border-neutral-200 px-1.5 py-1.5 shadow-inner">
-              {steps.map((step, index) => {
-                const Icon = step.icon;
-                const isActive    = activeStep === step.id;
-                const isCompleted = activeStep > step.id;
-
-                return (
-                  <React.Fragment key={step.id}>
-                    <button
-                      onClick={() => goToStepRoute(step.id)}
-                      className={`flex items-center gap-2.5 px-5 py-2 rounded-full text-body-small font-semibold transition-all duration-300 ${
-                        isActive
-                          ? "bg-primary-500 text-white shadow-md scale-105"
-                          : isCompleted
-                          ? "text-neutral-700 hover:bg-neutral-100"
-                          : "text-neutral-500 hover:bg-neutral-100"
-                      }`}
-                    >
-                      {/* Step icon bubble */}
-                      <div
-                        className={`w-5 h-5 flex items-center justify-center rounded-full transition-all duration-300 ${
-                          isCompleted
-                            ? "bg-success text-white"
-                            : isActive
-                            ? "bg-white/30 text-white"
-                            : "bg-neutral-200 text-neutral-500"
-                        }`}
-                      >
-                        {isCompleted ? (
-                          <Check size={13} strokeWidth={3} />
-                        ) : (
-                          <Icon size={13} strokeWidth={2.5} />
-                        )}
-                      </div>
-
-                      <span className="whitespace-nowrap">{step.name}</span>
-                    </button>
-
-                    {/* Connector line between steps */}
-                    {index < steps.length - 1 && (
-                      <div
-                        className={`w-4 h-0.5 mx-1 rounded-full transition-colors duration-300 ${
-                          activeStep > step.id ? "bg-success" : "bg-neutral-300"
-                        }`}
-                      />
-                    )}
-                  </React.Fragment>
-                );
-              })}
+            {/* Progress bar */}
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
+                <span style={{ fontSize: 10, color: "#9CA3AF", fontWeight: 500 }}>Wizard Progress: {Math.round(progressPct)}%</span>
+              </div>
+              <div style={{ height: 3, backgroundColor: "#F0F1F3", borderRadius: 99, overflow: "hidden" }}>
+                <div style={{
+                  height: "100%", width: `${progressPct}%`,
+                  background: `linear-gradient(90deg, ${primary[400]}, ${primary[600]})`,
+                  borderRadius: 99, transition: "width 500ms ease",
+                }} />
+              </div>
             </div>
           </div>
 
-          {/* ── Step Content ──────────────────────────────────────── */}
-          <div className="bg-white border border-neutral-200 rounded-xl shadow-sm p-8">
-            <Outlet />
-          </div>
+          {/* Step nav */}
+          <nav style={{ flex: 1, padding: "14px 8px" }}>
+            {steps.map((step) => {
+              const Icon = step.icon;
+              const isActive = activeStep === step.id;
+              const isCompleted = activeStep > step.id;
+              const isLocked = step.id > activeStep + 1;
 
-        </div>
+              return (
+                <button
+                  key={step.id}
+                  className={`snav-item snav-btn${isActive ? " snav-btn-active" : ""}`}
+                  onClick={() => !isLocked && goToStepRoute(step.id)}
+                  disabled={isLocked}
+                  style={{
+                    width: "100%",
+                    display: "flex", alignItems: "center", gap: 10,
+                    padding: "8px 10px",
+                    borderRadius: 8, border: "none",
+                    cursor: isLocked ? "not-allowed" : "pointer",
+                    backgroundColor: isActive ? primary[50] : "transparent",
+                    marginBottom: 2,
+                    transition: "background-color 150ms ease",
+                    textAlign: "left",
+                    opacity: isLocked ? 0.35 : 1,
+                  }}
+                >
+                  {/* Icon bubble */}
+                  <div style={{
+                    width: 26, height: 26, borderRadius: 6, flexShrink: 0,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    backgroundColor: isActive ? primary[500] : isCompleted ? "#10B981" : "#F3F4F6",
+                    transition: "background-color 250ms ease",
+                  }}>
+                    {isCompleted
+                      ? <Check size={12} color="#fff" strokeWidth={3} />
+                      : <Icon size={12} color={isActive ? "#fff" : "#9CA3AF"} strokeWidth={2.5} />
+                    }
+                  </div>
+
+                  <span style={{
+                    fontSize: 13,
+                    fontWeight: isActive ? 600 : 500,
+                    color: isActive ? primary[700] : isCompleted ? "#374151" : "#6B7280",
+                    transition: "color 200ms ease",
+                    flex: 1,
+                  }}>
+                    {step.name}
+                  </span>
+
+                  {isActive && (
+                    <div style={{
+                      width: 3, height: 14, borderRadius: 99,
+                      backgroundColor: primary[500], flexShrink: 0,
+                    }} />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Bottom utility */}
+          <div style={{ padding: "14px 10px", borderTop: "1px solid #F0F1F3" }}>
+            <button className="preview-btn" style={{
+              width: "100%", padding: "8px 0", borderRadius: 8,
+              border: `1.5px solid ${primary[200]}`,
+              background: "transparent", color: primary[600],
+              fontSize: 13, fontWeight: 600, cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
+              marginBottom: 8, transition: "background-color 150ms ease",
+            }}>
+              <Eye size={14} /> Preview Bot
+            </button>
+
+            <div style={{ display: "flex", gap: 6 }}>
+              {[["Settings", Settings], ["Support", HelpCircle]].map(([label, Icon]) => (
+                <button key={label} style={{
+                  flex: 1, padding: "6px 0", borderRadius: 7, border: "none",
+                  background: "#F3F4F6", color: "#6B7280",
+                  fontSize: 11, fontWeight: 500, cursor: "pointer",
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
+                }}>
+                  <Icon size={11} /> {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        {/* ════════════════ MAIN ════════════════ */}
+        <main style={{ flex: 1, minWidth: 0, padding: "32px 40px", overflowY: "auto" }}>
+
+          {/* Step label */}
+          <p style={{
+            fontSize: 11, fontWeight: 700, letterSpacing: "0.1em",
+            color: primary[500], textTransform: "uppercase", marginBottom: 6, marginTop: 0,
+          }}>
+            STEP {String(activeStep).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}
+          </p>
+
+          <Outlet />
+        </main>
       </div>
     </ChatbotContext.Provider>
   );

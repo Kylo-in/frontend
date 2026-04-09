@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom';
 import { Code, Copy, Check, AlertCircle, Loader2, Sparkles, Rocket, Lock, Zap } from 'lucide-react';
 import { getChatbotById, getEmbedConfig, getChatbotWebsite } from '../../../../api/chatbotAPI';
 import { useChatbotErrorHandler } from '../../../../hooks/useChatbotErrorHandler';
-import TrainingRequired from '../step2/components/TrainingRequired';
+import TrainingRequired from '../step3/components/TrainingRequired';
 
 const Step3EmbedWidget = () => {
   const { chatbotId } = useParams();
