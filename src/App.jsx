@@ -14,9 +14,9 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 
 // === Wizard steps ===
 import Step1Identity    from "./pages/dashboard/create-chatbot/step1/Step1Identity";
-import Step1Website     from "./pages/dashboard/create-chatbot/step2/Step1Website";
-import Step2Customize   from "./pages/dashboard/create-chatbot/step3/Step2Customize";
-import Step3EmbedWidget from "./pages/dashboard/create-chatbot/step4/Step3EmbedWidget";
+import Step2Website     from "./pages/dashboard/create-chatbot/step2/Step2Website";
+import Step3Customize   from "./pages/dashboard/create-chatbot/step3/Step3Customize";
+import Step4EmbedWidget from "./pages/dashboard/create-chatbot/step4/Step4EmbedWidget";
 
 function CatchAllRedirect() {
   const { user, loading } = useAuth();
@@ -51,18 +51,18 @@ export default function App() {
               <Route path="create-chatbot" element={<CreateChatbotLayout />}>
                 <Route index              element={<Navigate to="identity" replace />} />
                 <Route path="identity"    element={<Step1Identity />} />
-                <Route path="website"     element={<Step1Website />} />
-                <Route path="customize"   element={<Step2Customize />} />
-                <Route path="embed"       element={<Step3EmbedWidget />} />
+                <Route path="website"     element={<Step2Website />} />
+                <Route path="customize"   element={<Step3Customize />} />
+                <Route path="embed"       element={<Step4EmbedWidget />} />
               </Route>
 
               {/* ── EDIT existing chatbot ── */}
               <Route path="chatbots/:chatbotId" element={<CreateChatbotLayout />}>
                 <Route index              element={<Navigate to="identity" replace />} />
                 <Route path="identity"    element={<Step1Identity />} />
-                <Route path="train"       element={<Step1Website />} />  {/* "train" = Knowledge step for existing bots */}
-                <Route path="customize"   element={<Step2Customize />} />
-                <Route path="embed"       element={<Step3EmbedWidget />} />
+                <Route path="train"       element={<Step2Website />} />  {/* "train" = Knowledge step for existing bots */}
+                <Route path="customize"   element={<Step3Customize />} />
+                <Route path="embed"       element={<Step4EmbedWidget />} />
               </Route>
 
             </Route>
