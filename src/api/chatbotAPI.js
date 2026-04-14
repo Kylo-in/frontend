@@ -267,3 +267,22 @@ export const toggleEmbed = async (chatbotId, enabled) => {
   // { message, is_embed_enabled }
   return response.data;
 };
+
+
+/**
+ * GET identity data + available avatars for step 1
+ * GET /api/v1/chatbots/chatbot/{chatbotId}/identity/
+ */
+export const getChatbotIdentity = async (chatbotId) => {
+  const response = await kyloAPI.get(`/chatbots/chatbot/${chatbotId}/identity/`);
+  return response.data;
+};
+
+/**
+ * Save identity step (display_name, greeting, personality, instructions, avatar)
+ * POST /api/v1/chatbots/chatbot/{chatbotId}/identity/
+ */
+export const saveChatbotIdentity = async (chatbotId, payload) => {
+  const response = await kyloAPI.post(`/chatbots/chatbot/${chatbotId}/identity/`, payload);
+  return response.data;
+};

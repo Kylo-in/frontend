@@ -1,4 +1,3 @@
-// Step1Identity.jsx — state, API calls, layout orchestration only
 import React, { useState, useCallback, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
@@ -7,9 +6,8 @@ import IdentityCard from "./components/IdentityCard";
 import PersonalityCard from "./components/PersonalityCard";
 import IdentitySidebar from "./components/IdentitySidebar";
 import {
-  fetchAvailableAvatars,
-  assignAvatarToChatbot,
-  updateChatbot,
+  getChatbotIdentity,
+  saveChatbotIdentity,
 } from "../../../../api/chatbotAPI";
 
 export default function Step1Identity({ onNext }) {
@@ -34,27 +32,42 @@ export default function Step1Identity({ onNext }) {
 
   const isValid = name.trim().length >= 2;
 
-  // ── Load avatars on mount ────────────────────────────────
+  // ── Load identity + avatars on mount ────────────────────
   useEffect(() => {
+    if (!chatbotId) { setLoadingAvatars(false); return; }
+
     const load = async () => {
       try {
         setLoadingAvatars(true);
-        const data = await fetchAvailableAvatars();
-        const list = Array.isArray(data) ? data : (data.results || []);
+        const data = await getChatbotIdentity(chatbotId);
+
+        // Populate existing values
+        if (data.display_name)       setName(data.display_name);
+        if (data.initial_greeting)   setGreeting(data.initial_greeting);
+        if (data.system_instructions) setSystemPrompt(data.system_instructions);
+        if (data.personality)        setPersonality(data.personality);
+
+        // Populate avatars
+        const list = Array.isArray(data.available_avatars) ? data.available_avatars : [];
         setAvatars(list);
-        if (list.length > 0) {
+
+        // Pre-select current avatar or first available
+        if (data.avatar?.id) {
+          setSelectedAvatarId(data.avatar.id);
+          setSelectedAvatarUrl(data.avatar.image_url);
+        } else if (list.length > 0) {
           setSelectedAvatarId(list[0].id);
           setSelectedAvatarUrl(list[0].image_url);
         }
       } catch (err) {
-        console.error("❌ Failed to load avatars:", err);
+        console.error("❌ Failed to load identity:", err);
         setAvatars([]);
       } finally {
         setLoadingAvatars(false);
       }
     };
     load();
-  }, []);
+  }, [chatbotId]);
 
   // ── Handlers ─────────────────────────────────────────────
   const handleAvatarSelect = useCallback((id, imageUrl) => {
@@ -79,19 +92,29 @@ export default function Step1Identity({ onNext }) {
 
     try {
       if (chatbotId) {
-        await updateChatbot(chatbotId, { name, greeting_message: greeting, system_prompt: systemPrompt, personality });
-        if (selectedAvatarId && !uploadedImage) {
-          await assignAvatarToChatbot(chatbotId, selectedAvatarId);
-        }
+        // ✅ Single call to identity endpoint with correct field names
+        await saveChatbotIdentity(chatbotId, {
+          display_name:        name,
+          initial_greeting:    greeting,
+          system_instructions: systemPrompt,
+          personality,
+          avatar_id:           (!uploadedImage && selectedAvatarId) ? selectedAvatarId : undefined,
+        });
       }
+
       if (onNext) {
         onNext();
       } else {
-        navigate(`${chatbotId ? `/chatbots/${chatbotId}` : "/create-chatbot"}/customize`);
+        navigate(`/chatbots/${chatbotId}/customize`);
       }
     } catch (err) {
       console.error("❌ Failed to save identity:", err);
-      setSaveError(err?.response?.data?.detail || err?.message || "Failed to save. Please try again.");
+      setSaveError(
+        err?.response?.data?.error ||
+        err?.response?.data?.detail ||
+        err?.message ||
+        "Failed to save. Please try again."
+      );
     } finally {
       setIsSaving(false);
     }
@@ -122,11 +145,10 @@ export default function Step1Identity({ onNext }) {
         </h1>
         <p style={{ fontSize: 14, color: "#64748B", margin: 0, lineHeight: 1.7 }}>
           Give your AI a name and personality that aligns with your brand's voice.
-          This foundation dictates how it interacts with users.
         </p>
       </div>
 
-      {/* ── Error banners */}
+      {/* ── Error banner */}
       {(nameError || saveError) && (
         <div style={{
           display: "flex", alignItems: "center", gap: 10,
@@ -142,8 +164,6 @@ export default function Step1Identity({ onNext }) {
 
       {/* ── Two-column layout */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 272px", gap: 20, alignItems: "start", minWidth: 0 }}>
-
-        {/* Left column */}
         <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
           <IdentityCard
             name={name}
@@ -166,7 +186,6 @@ export default function Step1Identity({ onNext }) {
           />
         </div>
 
-        {/* Right column */}
         <IdentitySidebar
           name={name}
           greeting={greeting}
@@ -178,7 +197,7 @@ export default function Step1Identity({ onNext }) {
 
       {/* ── Footer */}
       <div style={{
-        display: "flex", justifyContent: "flex-end", alignItems: "center",
+        display: "flex", justifyContent: "flex-end",
         gap: 10, marginTop: 28, paddingTop: 20, borderTop: "1px solid #F1F5F9",
       }}>
         <button
@@ -193,7 +212,7 @@ export default function Step1Identity({ onNext }) {
             cursor: !isValid ? "not-allowed" : "pointer",
             display: "flex", alignItems: "center", gap: 8,
             boxShadow: !isValid ? "none" : `0 2px 8px ${primary[200]}`,
-            transition: "filter 150ms ease, transform 150ms ease, background-color 200ms ease",
+            transition: "filter 150ms ease, transform 150ms ease",
           }}
         >
           {isSaving ? (
