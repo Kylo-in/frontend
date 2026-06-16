@@ -1,7 +1,7 @@
 // src/hooks/useChatbotErrorHandler.js
 
 import { useContext, useCallback, useRef, useEffect } from 'react';
-import { ChatbotContext } from '../components/layouts/CreateChatbotLayout';
+import { ChatbotContext } from '../features/layout/CreateChatbotLayout';
 import { isChatbotNotFoundError } from '../utils/apiErrorHandler';
 
 /**

@@ -4,7 +4,7 @@
 //
 // BEFORE → AFTER (full token map)
 // ─────────────────────────────────────────────────────────────────
-//  bg-gradient-to-br from-gray-50 to-gray-100  → bg-neutral-100
+//  bg-linear-to-br from-gray-50 to-gray-100  → bg-neutral-100
 //  shadow-2xl                                  → shadow-xl
 //  border-gray-200                             → border-neutral-200
 //  bg-red-100                                  → bg-error-light
@@ -18,7 +18,7 @@
 //  text-sm text-gray-700 (code)                → text-body-small text-neutral-700
 //  border-gray-300 text-gray-700 (btn)         → border-neutral-200 text-neutral-700
 //  hover:bg-gray-50 (btn)                      → hover:bg-neutral-100
-//  bg-gradient-to-r from-blue-600 to-indigo-600 → bg-primary-500  ← brand blue, no gradient
+//  bg-linear-to-r from-blue-600 to-indigo-600 → bg-primary-500  ← brand blue, no gradient
 //  hover:from-blue-700 hover:to-indigo-700     → hover:bg-primary-600
 //  shadow-lg (btn)                             → shadow-md
 //  text-xs text-gray-500 (footer)              → text-caption text-neutral-400
@@ -91,7 +91,7 @@ const ChatbotNotFound = ({ chatbotId }) => {
           </button>
 
           {/* Primary — gradient removed entirely.
-              bg-gradient-to-r from-blue-600 to-indigo-600
+              bg-linear-to-r from-blue-600 to-indigo-600
               → bg-primary-500 (Kylo brand blue, solid)
               Gradients on primary buttons are off-brand and
               inconsistent with buttons.primary in theme.js. */}

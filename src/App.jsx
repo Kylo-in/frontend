@@ -1,76 +1,210 @@
 // src/App.jsx
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import DashboardLayout    from "./components/layouts/DashboardLayout";
-import CreateChatbotLayout from "./components/layouts/CreateChatbotLayout";
-import Chatbots           from "./pages/dashboard/index";
-import Profile            from "./pages/dashboard/profile/index";
-import Login              from "./pages/auth/Login";
-import Signup             from "./pages/auth/Signup";
-import VerifyEmail        from "./pages/auth/VerifyEmail";
-import AuthLayout         from "./components/layouts/AuthLayout";
-import ProtectedRoute     from "./routes/ProtectedRoute";
-import PublicRoute        from "./routes/PublicRoute";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+// Route tree only. UI lives under src/features/*.
+//
+// All route components are lazy-loaded so each feature ships as its own chunk
+// and the initial bundle stays small (style guide §2: route registration here,
+// no UI rendering).
 
-// === Wizard steps ===
-import Step1Identity    from "./pages/dashboard/create-chatbot/step1/Step1Identity";
-import Step2Website     from "./pages/dashboard/create-chatbot/step2/Step2Website";
-import Step3Customize   from "./pages/dashboard/create-chatbot/step3/Step3Customize";
-import Step4EmbedWidget from "./pages/dashboard/create-chatbot/step4/Step4EmbedWidget";
+import { lazy, Suspense, useContext } from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, Outlet } from "react-router-dom";
+
+import DashboardLayout     from "./features/layout/DashboardLayout";
+import CreateChatbotLayout, { ChatbotContext } from "./features/layout/CreateChatbotLayout";
+import AuthLayout          from "./features/layout/AuthLayout";
+import ProtectedRoute      from "./routes/ProtectedRoute";
+import PublicRoute         from "./routes/PublicRoute";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { NavigationGuardProvider } from "./context/NavigationGuardContext";
+import ErrorBoundary       from "./components/errors/ErrorBoundary";
+
+// ── Lazy-loaded feature pages ─────────────────────────────────
+const Login           = lazy(() => import("./features/auth/login/LoginPage"));
+const Signup          = lazy(() => import("./features/auth/signup/SignupPage"));
+const VerifyEmail     = lazy(() => import("./features/auth/verifyemail/VerifyEmailPage"));
+const ForgotPassword  = lazy(() => import("./features/auth/forgotpassword/ForgotPasswordPage"));
+const ResetPassword   = lazy(() => import("./features/auth/resetpassword/ResetPasswordPage"));
+const Chatbots      = lazy(() => import("./features/chatbots/list/ChatbotsPage"));
+const Profile       = lazy(() => import("./features/profile/ProfilePage"));
+const Conversations = lazy(() => import("./features/conversations/ConversationsPage"));
+const Analytics     = lazy(() => import("./features/analytics/AnalyticsPage"));
+const Team          = lazy(() => import("./features/team/TeamPage"));
+const Sources       = lazy(() => import("./features/sources/SourcesPage"));
+// ── Lazy-loaded chatbot wizard steps ──────────────────────────
+const Step1Identity    = lazy(() => import("./features/chatbots/create/step1/Step1Identity"));
+const Step2Website     = lazy(() => import("./features/chatbots/create/step2/Step2Website"));
+const Step3Customize   = lazy(() => import("./features/chatbots/create/step3/Step3Customize"));
+const Step4EmbedWidget = lazy(() => import("./features/chatbots/create/step4/Step4EmbedWidget"));
+const Overview        = lazy(() => import("./features/chatbots/create/overview/Overview"));
+const FlowBuilder     = lazy(() => import("./features/chatbots/create/flows/FlowBuilder"));
+const SkillsTab       = lazy(() => import("./features/chatbots/create/skills/SkillsTab"));
+const BehaviorTab     = lazy(() => import("./features/chatbots/create/behavior/BehaviorTab"));
+const Onboarding      = lazy(() => import("./features/onboarding/OnboardingPage"));
+
+// ── Shared route helpers ──────────────────────────────────────
+function FullScreenLoader() {
+  return (
+    <div className="flex h-screen items-center justify-center text-gray-600 text-sm">
+      Loading…
+    </div>
+  );
+}
+
+function EditIndexRedirect() {
+  // Index landing target inside the edit shell:
+  //   live bot → Overview
+  //   draft   → Appearance (customize) — Identity is retired.
+  const ctx = useContext(ChatbotContext) || {};
+  const target = ctx.isLive ? "overview" : "customize";
+  return <Navigate to={target} replace />;
+}
+
+/**
+ * OnboardingGate
+ * --------------
+ * Wraps the authenticated app shell. Any user whose profile reports
+ * is_onboarded === false is bounced to /onboarding before they can reach
+ * the dashboard. /onboarding itself is mounted OUTSIDE this gate (under
+ * the protected route but as a sibling) so the user can actually reach
+ * the flow without an infinite redirect.
+ */
+function OnboardingGate() {
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  if (loading) return <FullScreenLoader />;
+  // Treat missing field as "needs onboarding" so older users created
+  // before the migration still see the flow once.
+  const needsOnboarding = user && user.is_onboarded === false;
+  if (needsOnboarding && pathname !== "/onboarding") {
+    return <Navigate to="/onboarding" replace />;
+  }
+  return <Outlet />;
+}
+
+/**
+ * OnboardingRoute
+ * ---------------
+ * Guards the /onboarding flow itself. It's the mirror image of
+ * OnboardingGate:
+ *   • A user who has already finished (is_onboarded === true) is permanently
+ *     bounced to /chatbots — the flow can never be re-entered via a bookmark,
+ *     the back button, or a manual URL.
+ *   • Everyone else (is_onboarded false OR the field missing, e.g. legacy
+ *     accounts) is allowed in so they can complete setup.
+ * Mounted OUTSIDE OnboardingGate, so not-yet-onboarded users reach it without
+ * an infinite redirect.
+ */
+function OnboardingRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <FullScreenLoader />;
+  if (user && user.is_onboarded === true) {
+    return <Navigate to="/chatbots" replace />;
+  }
+  return (
+    <ErrorBoundary>
+      <Onboarding />
+    </ErrorBoundary>
+  );
+}
 
 function CatchAllRedirect() {
   const { user, loading } = useAuth();
-  if (loading) return <div className="flex h-screen items-center justify-center text-gray-600">Loading...</div>;
+  if (loading) return <FullScreenLoader />;
   return <Navigate to={user ? "/chatbots" : "/login"} replace />;
 }
 
 export default function App() {
   return (
     <AuthProvider>
-      <Router>
-        <Routes>
+      <NavigationGuardProvider>
+        <Router>
+          <Suspense fallback={<FullScreenLoader />}>
+            <ErrorBoundary>
+              <Routes>
 
-          {/* ── Public ── */}
-          <Route element={<PublicRoute />}>
-            <Route element={<AuthLayout />}>
-              <Route path="/login"        element={<Login />} />
-              <Route path="/signup"       element={<Signup />} />
-              <Route path="/signin"       element={<Navigate to="/login" replace />} />
-              <Route path="/verify-email" element={<VerifyEmail />} />
-            </Route>
-          </Route>
+                {/* ── Public ── */}
+                <Route element={<PublicRoute />}>
+                  <Route element={<AuthLayout />}>
+                    <Route path="/login"            element={<Login />} />
+                    <Route path="/signup"           element={<Signup />} />
+                    <Route path="/signin"           element={<Navigate to="/login" replace />} />
+                    <Route path="/verify-email"     element={<VerifyEmail />} />
+                    <Route path="/forgot-password"  element={<ForgotPassword />} />
+                    <Route path="/reset-password"   element={<ResetPassword />} />
+                  </Route>
+                </Route>
 
-          {/* ── Protected ── */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<DashboardLayout />}>
-              <Route index element={<Navigate to="chatbots" replace />} />
-              <Route path="profile"  element={<Profile />} />
-              <Route path="chatbots" element={<Chatbots />} />
+                {/* ── Protected ── */}
+                <Route element={<ProtectedRoute />}>
+                  {/* Onboarding lives OUTSIDE the dashboard shell — it's a
+                      full-screen, distraction-free flow. Authenticated but
+                      not-yet-onboarded users are redirected here by
+                      OnboardingGate below. */}
+                  <Route path="/onboarding" element={<OnboardingRoute />} />
 
-              {/* ── NEW chatbot wizard (no chatbotId yet) ── */}
-              <Route path="create-chatbot" element={<CreateChatbotLayout />}>
-                <Route index              element={<Navigate to="identity" replace />} />
-                <Route path="identity"    element={<Step1Identity />} />
-                <Route path="website"     element={<Step2Website />} />
-                <Route path="customize"   element={<Step3Customize />} />
-                <Route path="embed"       element={<Step4EmbedWidget />} />
-              </Route>
+                  {/* Everything else lives behind OnboardingGate so a user
+                      who hasn't finished setup can't slip into /chatbots
+                      via a bookmark or direct URL. */}
+                  <Route element={<OnboardingGate />}>
+                  <Route path="/" element={<DashboardLayout />}>
+                    <Route index element={<Navigate to="chatbots" replace />} />
+                    <Route path="profile"        element={<ErrorBoundary><Profile /></ErrorBoundary>} />
+                    <Route path="team"           element={<ErrorBoundary><Team /></ErrorBoundary>} />
+                    <Route path="chatbots"       element={<ErrorBoundary><Chatbots /></ErrorBoundary>} />
+                    <Route path="conversations"  element={<ErrorBoundary><Conversations /></ErrorBoundary>} />
+                    <Route path="analytics"      element={<ErrorBoundary><Analytics /></ErrorBoundary>} />
+                    {/* Global /sources is retired — knowledge is bot-scoped now.
+                        Redirect to the bot list so the user can pick a bot. */}
+                    <Route path="sources"        element={<Navigate to="/chatbots" replace />} />
 
-              {/* ── EDIT existing chatbot ── */}
-              <Route path="chatbots/:chatbotId" element={<CreateChatbotLayout />}>
-                <Route index              element={<Navigate to="identity" replace />} />
-                <Route path="identity"    element={<Step1Identity />} />
-                <Route path="train"       element={<Step2Website />} />  {/* "train" = Knowledge step for existing bots */}
-                <Route path="customize"   element={<Step3Customize />} />
-                <Route path="embed"       element={<Step4EmbedWidget />} />
-              </Route>
+                    {/* ── NEW chatbot wizard (no chatbotId yet) ──
+                        Minimum to a live bot: Knowledge → Deploy. The
+                        Identity tab was retired — bot name is editable
+                        inline in the sidebar, and welcome message + brand
+                        live in Appearance (post-launch). */}
+                    <Route path="create-chatbot" element={<CreateChatbotLayout />}>
+                      <Route index              element={<Navigate to="website" replace />} />
+                      {/* Backward-compat: legacy /identity bookmarks redirect to Knowledge */}
+                      <Route path="identity"    element={<Navigate to="../website" replace />} />
+                      <Route path="website"     element={<ErrorBoundary><Step2Website /></ErrorBoundary>} />
+                      <Route path="embed"       element={<ErrorBoundary><Step4EmbedWidget /></ErrorBoundary>} />
+                    </Route>
 
-            </Route>
-          </Route>
+                    {/* ── EDIT existing chatbot ──
+                        Grouped IA: Agent (Behaviour) · Knowledge · Abilities
+                        (Skills — soon) · Widget (Appearance, Deploy) ·
+                        Advanced (Flows — soon). Routes kept stable; sidebar
+                        relabels them. */}
+                    <Route path="chatbots/:chatbotId" element={<CreateChatbotLayout />}>
+                      <Route index              element={<EditIndexRedirect />} />
+                      <Route path="overview"    element={<ErrorBoundary><Overview /></ErrorBoundary>} />
+                      {/* Identity tab retired — name is editable in the
+                          sidebar pencil, welcome message moved to Appearance.
+                          Legacy bookmarks land on Appearance. */}
+                      <Route path="identity"    element={<Navigate to="../customize" replace />} />
+                      <Route path="behavior"    element={<ErrorBoundary><BehaviorTab /></ErrorBoundary>} />
+                      {/* Bot-scoped Knowledge tab — replaces the old /train wizard */}
+                      <Route path="sources"     element={<ErrorBoundary><Sources /></ErrorBoundary>} />
+                      {/* Backward-compat: legacy /train bookmarks redirect to /sources */}
+                      <Route path="train"       element={<Navigate to="../sources" replace />} />
+                      {/* Skills is now live (tool catalog + enabled_tools/
+                          tool_config autosave). Flows stays gated until it
+                          ships — direct hits to /flows redirect to /identity. */}
+                      <Route path="skills"      element={<ErrorBoundary><SkillsTab /></ErrorBoundary>} />
+                      <Route path="flows"       element={<Navigate to="../identity" replace />} />
+                      <Route path="customize"   element={<ErrorBoundary><Step3Customize /></ErrorBoundary>} />
+                      <Route path="embed"       element={<ErrorBoundary><Step4EmbedWidget /></ErrorBoundary>} />
+                    </Route>
 
-          <Route path="*" element={<CatchAllRedirect />} />
-        </Routes>
-      </Router>
+                  </Route>
+                  </Route> {/* end OnboardingGate */}
+                </Route>
+
+                <Route path="*" element={<CatchAllRedirect />} />
+              </Routes>
+            </ErrorBoundary>
+          </Suspense>
+        </Router>
+      </NavigationGuardProvider>
     </AuthProvider>
   );
 }

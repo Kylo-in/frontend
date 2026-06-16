@@ -1,69 +1,105 @@
 /* src/index.css
-   Tailwind v4 — all design tokens defined here via @theme.
-   tailwind.config.js is NOT read in v4. tokens.cjs is NOT read in v4.
-   This file IS the config.
+   Tailwind v4 design tokens for Kylo. This file is the source of truth —
+   `tailwind.config.js` and `tokens.cjs` are NOT consumed in v4.
+
+   Token philosophy:
+   - Neutral foundation = zinc (cooler than slate, warmer than true gray).
+   - Single accent = Kylo blue, scaled 50→950 in proper steps.
+   - Semantic colors live separately so red/green/amber can stay calibrated
+     to their meaning without polluting the neutral or accent ramps.
+   - Alias tokens (--bg, --surface, --border, --text) are theme-aware so
+     the same JSX renders correctly in both light and dark via a `.dark`
+     class on the root.
+
+   Layout follows the reference HTML the team shipped — don't edit this file
+   to add product styles. Component-specific styles go in styles/kylo.css.
 */
 
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
 
-  /* ── Primary ──────────────────────────────────────────── */
-  --color-primary-50:  #E6F4FF;
-  --color-primary-100: #CCE9FF;
-  --color-primary-200: #99D3FF;
-  --color-primary-300: #66BDFF;
-  --color-primary-400: #33A7FF;
-  --color-primary-500: #0D7FFF;
-  --color-primary-600: #0A66CC;
-  --color-primary-700: #084D99;
-  --color-primary-800: #053366;
-  --color-primary-900: #031A33;
+  /* ── Neutral foundation (zinc) ─────────────────────────── */
+  --color-neutral-50:  #fafafa;
+  --color-neutral-100: #f4f4f5;
+  --color-neutral-200: #e4e4e7;
+  --color-neutral-300: #d4d4d8;
+  --color-neutral-400: #a1a1aa;
+  --color-neutral-500: #71717a;
+  --color-neutral-600: #52525b;
+  --color-neutral-700: #3f3f46;
+  --color-neutral-800: #27272a;
+  --color-neutral-900: #18181b;
+  --color-neutral-950: #09090b;
 
-  /* ── Indigo (for AuthLayout glows) ───────────────────── */
-  --color-indigo-300: #a5b4fc;
-  --color-indigo-400: #818cf8;
+  /* ── Accent — Kylo blue (#0D7FFF @ 500) ────────────────── */
+  --color-accent-50:  #ecf5ff;
+  --color-accent-100: #d6e9ff;
+  --color-accent-200: #b5d8ff;
+  --color-accent-300: #84beff;
+  --color-accent-400: #4b9bff;
+  --color-accent-500: #0d7fff;
+  --color-accent-600: #0a63d6;
+  --color-accent-700: #0a4ea8;
+  --color-accent-800: #0d4385;
+  --color-accent-900: #103a6b;
+  --color-accent-950: #0a2547;
 
-  /* ── Neutral ──────────────────────────────────────────── */
-  --color-neutral-50:  #F9FAFB;
-  --color-neutral-100: #F3F4F6;
-  --color-neutral-200: #E5E7EB;
-  --color-neutral-300: #D1D5DB;
-  --color-neutral-400: #9CA3AF;
-  --color-neutral-500: #6B7280;
-  --color-neutral-600: #4B5563;
-  --color-neutral-700: #374151;
-  --color-neutral-800: #1F2937;
-  --color-neutral-900: #111827;
+  /* Mirror of accent into the `primary` scale so existing utility classes
+     (`bg-primary-500`, `text-primary-600` …) keep rendering identically.
+     Every callsite that referenced the old primary palette now lands on
+     the new Kylo blue without a sweep. */
+  --color-primary-50:  #ecf5ff;
+  --color-primary-100: #d6e9ff;
+  --color-primary-200: #b5d8ff;
+  --color-primary-300: #84beff;
+  --color-primary-400: #4b9bff;
+  --color-primary-500: #0d7fff;
+  --color-primary-600: #0a63d6;
+  --color-primary-700: #0a4ea8;
+  --color-primary-800: #0d4385;
+  --color-primary-900: #103a6b;
 
-  /* ── Semantic ─────────────────────────────────────────── */
-  --color-success:       #10B981;
-  --color-success-light: #D1FAE5;
-  --color-success-dark:  #065F46;
+  /* ── Semantic colors ────────────────────────────────────── */
+  --color-success-50:  #f0fdf4;
+  --color-success-500: #22c55e;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+  --color-warning-50:  #fffbeb;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-error-50:    #fef2f2;
+  --color-error-500:   #ef4444;
+  --color-error-600:   #dc2626;
+  --color-error-700:   #b91c1c;
+  --color-info-500:    #0d7fff;
+  --color-info-600:    #0a63d6;
 
-  --color-warning:       #F59E0B;
-  --color-warning-light: #FEF3C7;
-  --color-warning-dark:  #B45309;
+  /* Legacy semantic aliases used throughout existing JSX. Map to the new
+     palette so we don't have to chase every `text-success`/`bg-error` call
+     to update copy. */
+  --color-success:       #22c55e;
+  --color-success-light: #f0fdf4;
+  --color-success-dark:  #15803d;
+  --color-warning:       #f59e0b;
+  --color-warning-light: #fffbeb;
+  --color-warning-dark:  #b45309;
+  --color-error:         #ef4444;
+  --color-error-light:   #fef2f2;
+  --color-error-dark:    #b91c1c;
+  --color-info:          #0d7fff;
+  --color-info-light:    #ecf5ff;
+  --color-info-dark:     #0d4385;
 
-  --color-error:         #EF4444;
-  --color-error-light:   #FEE2E2;
-  --color-error-dark:    #991B1B;
+  /* ── Typography ────────────────────────────────────────── */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, monospace;
 
-  --color-info:          #0D7FFF;
-  --color-info-light:    #E6F4FF;
-  --color-info-dark:     #053366;
-
-  /* ── Shadows ──────────────────────────────────────────── */
-  --shadow-sm:  0 1px 3px rgba(0,0,0,0.1);
-  --shadow-md:  0 2px 8px rgba(13,127,255,0.32);
-  --shadow-lg:  0 4px 12px rgba(13,127,255,0.24);
-  --shadow-xl:  0 10px 20px rgba(13,127,255,0.20);
-  --shadow-2xl: 0 20px 25px rgba(13,127,255,0.15);
-
-  /* ── Typography ───────────────────────────────────────── */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'Monaco', 'Courier New', monospace;
-
+  /* Existing legacy text sizes used by the dashboard atoms. Kept so any
+     `text-h1` / `text-body-small` utility we already have keeps working. */
   --text-caption:    0.75rem;
   --text-body-small: 0.875rem;
   --text-body-base:  1rem;
@@ -75,12 +111,28 @@
   --text-h2: 2.25rem;
   --text-h1: 3rem;
 
-  /* ── Spacing extras ───────────────────────────────────── */
+  /* ── Radii ─────────────────────────────────────────────── */
+  --radius-sm:  0.375rem;   /* 6  */
+  --radius-md:  0.5rem;     /* 8  */
+  --radius-lg:  0.625rem;   /* 10 */
+  --radius-xl:  0.75rem;    /* 12 */
+  --radius-2xl: 1rem;       /* 16 */
+
+  /* ── Elevation — flat, low-spread ───────────────────────
+     Designed to layer cleanly on neutral-50 backgrounds. No big diffuse
+     shadows — we want surfaces to feel paper-flat, not pillowy. */
+  --shadow-xs:  0 1px 2px 0 rgb(9 9 11 / 0.04);
+  --shadow-sm:  0 1px 3px 0 rgb(9 9 11 / 0.06), 0 1px 2px -1px rgb(9 9 11 / 0.06);
+  --shadow-md:  0 4px 12px -2px rgb(9 9 11 / 0.08), 0 2px 6px -2px rgb(9 9 11 / 0.05);
+  --shadow-lg:  0 12px 32px -8px rgb(9 9 11 / 0.14), 0 4px 12px -4px rgb(9 9 11 / 0.08);
+  --shadow-pop: 0 16px 48px -12px rgb(9 9 11 / 0.22);
+
+  /* ── Spacing extras ────────────────────────────────────── */
   --height-13: 3.25rem;
   --height-18: 4.5rem;
   --width-70:  17.5rem;
 
-  /* ── Animations ───────────────────────────────────────── */
+  /* ── Animations ────────────────────────────────────────── */
   --animate-slide-in-right:  slideInRight  300ms ease-out forwards;
   --animate-slide-out-right: slideOutRight 200ms ease-in  forwards;
   --animate-fade-in:         fadeIn        200ms ease-out forwards;
@@ -88,11 +140,100 @@
   --animate-scale-in:        scaleIn       150ms ease-out forwards;
 }
 
-/* ── Keyframes — outside @theme ──────────────────────────────
-   @keyframes are not design tokens. Placing them inside @theme
-   in Tailwind v4 causes them to be ignored. They must live at
-   the top level of the CSS file.
-──────────────────────────────────────────────────────────── */
+/* ── Theme-aware alias tokens ────────────────────────────────
+   These reflect light/dark via the `.dark` class on the root. JSX should
+   prefer `bg-surface`, `border-border`, `text-text-muted` over hard-coded
+   neutral steps so a dark mode flip Just Works™ later. */
+:root {
+  --bg:            var(--color-neutral-50);
+  --surface:       #ffffff;
+  --surface-muted: var(--color-neutral-50);
+  --surface-sunken:var(--color-neutral-100);
+  --border:        var(--color-neutral-200);
+  --border-strong: var(--color-neutral-300);
+  --text:          var(--color-neutral-900);
+  --text-muted:    var(--color-neutral-500);
+  --text-subtle:   var(--color-neutral-400);
+  --ring:          var(--color-accent-500);
+  color-scheme: light;
+}
+.dark {
+  --bg:            var(--color-neutral-950);
+  --surface:       var(--color-neutral-900);
+  --surface-muted: #101012;
+  --surface-sunken:#000000;
+  --border:        var(--color-neutral-800);
+  --border-strong: var(--color-neutral-700);
+  --text:          var(--color-neutral-50);
+  --text-muted:    var(--color-neutral-400);
+  --text-subtle:   var(--color-neutral-500);
+  color-scheme: dark;
+}
+
+@theme {
+  /* Re-export the alias variables as Tailwind color tokens so utilities
+     like `bg-surface`, `border-border`, `text-text-muted` work straight
+     from JSX without each callsite resolving the var manually. */
+  --color-bg:             var(--bg);
+  --color-surface:        var(--surface);
+  --color-surface-muted:  var(--surface-muted);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-border:         var(--border);
+  --color-border-strong:  var(--border-strong);
+  --color-text:           var(--text);
+  --color-text-muted:     var(--text-muted);
+  --color-text-subtle:    var(--text-subtle);
+}
+
+/* ── Base reset ────────────────────────────────────────────── */
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Tabular numerals for big display figures (prices, counters, dates) */
+.tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; letter-spacing: -0.02em; }
+.tracking-tighter-num { letter-spacing: -0.03em; }
+
+/* ── Decorative motifs ────────────────────────────────────── */
+/* Soft concentric signal rings — for hero backgrounds. Controlled via
+   `--rx` and `--ry` CSS variables on the host element so the rings can be
+   positioned per surface (top-right by default). */
+.kylo-rings {
+  background-image:
+    radial-gradient(circle at var(--rx, 85%) var(--ry, 30%), transparent 0, transparent 6%, color-mix(in oklch, var(--color-accent-500) 14%, transparent) 6.2%, transparent 6.6%),
+    radial-gradient(circle at var(--rx, 85%) var(--ry, 30%), transparent 0, transparent 12%, color-mix(in oklch, var(--color-accent-500) 11%, transparent) 12.2%, transparent 12.8%),
+    radial-gradient(circle at var(--rx, 85%) var(--ry, 30%), transparent 0, transparent 19%, color-mix(in oklch, var(--color-accent-500) 8%, transparent) 19.2%, transparent 19.9%),
+    radial-gradient(circle at var(--rx, 85%) var(--ry, 30%), transparent 0, transparent 27%, color-mix(in oklch, var(--color-accent-500) 6%, transparent) 27.2%, transparent 28%);
+}
+
+/* Subtle dot grid — for empty states + auth side panels. */
+.kylo-dotgrid {
+  background-image: radial-gradient(color-mix(in oklch, var(--color-text) 14%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* ── Custom scrollbars (WebKit) ──────────────────────────── */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: color-mix(in oklch, var(--color-text) 18%, transparent); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in oklch, var(--color-text) 30%, transparent); background-clip: padding-box; }
+
+/* ── Motion ───────────────────────────────────────────────── */
+@keyframes kylo-pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+.anim-pulse { animation: kylo-pulse 1.6s ease-in-out infinite; }
+
+@keyframes kylo-fade-up { from { transform: translateY(7px); opacity: 0.001; } to { transform: none; opacity: 1; } }
+@keyframes kylo-pop     { from { transform: scale(.98); opacity: 0.001; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .anim-fade-up { animation: kylo-fade-up .30s cubic-bezier(.22,.61,.36,1) both; }
+  .anim-pop     { animation: kylo-pop .16s ease-out both; }
+}
+
+/* Legacy keyframes used by toast / modal entrances elsewhere in the app */
 @keyframes slideInRight {
   from { transform: translateX(100%); opacity: 0; }
   to   { transform: translateX(0);    opacity: 1; }
@@ -106,4 +247,43 @@
 @keyframes scaleIn {
   from { transform: scale(0.95); opacity: 0; }
   to   { transform: scale(1);    opacity: 1; }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50%       { opacity: 0.9; }
+}
+
+/* ── Autofill override ─────────────────────────────────────
+   Chrome paints autofilled inputs with a built-in blue/yellow tint that
+   ignores our background tokens. Clamp it back to our surface + text
+   colors so a filled email/password field still reads correctly in both
+   light and dark mode. The 5000s transition delay defeats Chrome's
+   animated fade to its native autofill color. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  -webkit-text-fill-color: var(--text) !important;
+  caret-color: var(--text) !important;
+  background-color: var(--surface) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  transition: background-color 5000s ease-in-out 0s,
+              color 5000s ease-in-out 0s,
+              box-shadow 5000s ease-in-out 0s;
+}
+
+/* ── Auth-page focus rings ─────────────────────────────────
+   kylo.css ships a global `:focus-visible { outline: 2px solid accent }`
+   for keyboard accessibility. On the auth pages, the input wrapper
+   already shows focus state via `focus-within:border-border-strong`,
+   so the input's own blue outline shows up as a duplicate ring —
+   especially noticeable when Chrome opens the autofill suggestions
+   menu (which triggers `:focus-visible`). Drop the input-level outline
+   so the wrapper handles all focus indication. */
+.auth-input:focus-visible {
+  outline: none !important;
 }

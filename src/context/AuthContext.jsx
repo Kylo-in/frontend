@@ -7,31 +7,11 @@ import React, {
   useCallback,
 } from "react";
 import { jwtDecode } from "jwt-decode";
-import kyloAPI from "../api/axiosClient";
+import kyloAPI, { refreshAccess } from "../services/apiClient";
+import { getAccessToken, setAccessToken, clearAccessToken } from "../services/authToken";
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-const TOKEN_KEYS = { access: "access", refresh: "refresh" };
-
-const getAccessToken  = () => localStorage.getItem(TOKEN_KEYS.access);
-const getRefreshToken = () => localStorage.getItem(TOKEN_KEYS.refresh);
-const setAccessToken  = (token) => localStorage.setItem(TOKEN_KEYS.access, token);
-const setRefreshToken = (token) => localStorage.setItem(TOKEN_KEYS.refresh, token);
-const clearTokens     = () => {
-  localStorage.removeItem(TOKEN_KEYS.access);
-  localStorage.removeItem(TOKEN_KEYS.refresh);
-};
-
-const isTokenExpired = (token) => {
-  try {
-    const { exp } = jwtDecode(token);
-    return exp * 1000 <= Date.now();
-  } catch {
-    return true;
-  }
-};
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 export const AuthProvider = ({ children }) => {
@@ -44,29 +24,26 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // ── Logout ──────────────────────────────────────────────────────────────────
-  const logout = useCallback(() => {
-    clearTokens();
+  // Tells the server to blacklist + clear the refresh cookie, then drops the
+  // in-memory access token and redirects.
+  const logout = useCallback(async () => {
+    try { await kyloAPI.post("/auth/logout/"); } catch { /* best-effort */ }
+    clearAccessToken();
     setUser(null);
     window.location.href = "/login";
   }, []);
 
-  // ── Refresh access token via refresh token ──────────────────────────────────
+  // ── Refresh access token (reads the httpOnly refresh cookie) ────────────────
+  // Delegates to the single-flight refresh in apiClient so concurrent callers
+  // share one request. Returns the new access token, or null on failure.
   const refreshAccessToken = useCallback(async () => {
-    const refresh = getRefreshToken();
-    if (!refresh) {
-      logout();
-      return null;
-    }
     try {
-      const { data } = await kyloAPI.post("/auth/token/refresh/", { refresh });
-      setAccessToken(data.access);
-      return data.access;
+      return await refreshAccess();
     } catch (err) {
       console.error("❌ Token refresh failed:", err);
-      logout();
       return null;
     }
-  }, [logout]);
+  }, []);
 
   // ── Fetch full user profile from backend ────────────────────────────────────
   const fetchUserProfile = useCallback(async () => {
@@ -77,49 +54,39 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       console.error("❌ Failed to fetch user profile:", err);
 
-      // Fallback: hydrate minimal user from decoded token
+      // Fallback: hydrate minimal user from the in-memory access token.
       const access = getAccessToken();
-      if (access && !isTokenExpired(access)) {
+      if (access) {
         try {
           const decoded = jwtDecode(access);
-          console.warn("⚠️ Using decoded token as fallback for user state");
           setUser({ email: decoded.email, id: decoded.user_id });
           return;
-        } catch {
-          console.error("❌ Token decode failed");
-        }
+        } catch { /* fall through */ }
       }
-
-      logout();
+      setUser(null);
     }
-  }, [logout]);
+  }, []);
 
-  // ── Login — store tokens then load profile ──────────────────────────────────
+  // ── Login — store access in memory then load profile ────────────────────────
+  // The refresh token was set as an httpOnly cookie by the server; we only get
+  // the access token in the body.
   const login = useCallback(async (tokens) => {
-    setAccessToken(tokens.access);
-    setRefreshToken(tokens.refresh);
+    setAccessToken(tokens?.access);
     await fetchUserProfile();
   }, [fetchUserProfile]);
 
-  // ── Boot: check stored token on app mount ───────────────────────────────────
+  // ── Boot: restore session from the refresh cookie on app mount ──────────────
   useEffect(() => {
     const initialize = async () => {
-      const access = getAccessToken();
-
-      if (!access) {
-        setLoading(false);
-        return;
-      }
-
       try {
-        if (isTokenExpired(access)) {
-          const newToken = await refreshAccessToken();
-          if (!newToken) return; // logout already called inside refreshAccessToken
-        }
-        await fetchUserProfile();
-      } catch (err) {
-        console.error("❌ Auth initialization failed:", err);
-        logout();
+        // No access token in memory after a reload — try to mint one from the
+        // httpOnly refresh cookie. Throws (and we stay logged out) if there's
+        // no valid cookie.
+        const access = await refreshAccess();
+        if (access) await fetchUserProfile();
+      } catch {
+        // No valid session — remain unauthenticated; route guards send to /login.
+        clearAccessToken();
       } finally {
         setLoading(false);
       }
