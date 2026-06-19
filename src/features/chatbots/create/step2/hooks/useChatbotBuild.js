@@ -30,6 +30,22 @@ const STATES = Object.freeze({
 const POLL_MS = 2500;
 const STORAGE_KEY = (chatbotId) => `build_job_${chatbotId}`;
 
+// Pull the real numbers out of an over-the-character-limit stop message
+// (format owned by pipeline_service.kb_limit_stop_message). Returns the
+// measured cost so the UI can say exactly how many pages fit — no estimate.
+export function parseLimitInfo(msg) {
+  if (!msg) return null;
+  const m = msg.match(
+    /These\s+([\d,]+)\s+page\(s\)\s+need\s+~([\d,]+)\s+characters,\s*but only\s+~([\d,]+)\s+characters.*?about\s+([\d,]+)\s+over/i
+  );
+  if (!m) return null;
+  const n = (s) => parseInt(s.replace(/,/g, ""), 10);
+  const pages = n(m[1]), needed = n(m[2]), free = n(m[3]), over = n(m[4]);
+  const perPage = pages > 0 ? needed / pages : 0;
+  const fits = perPage > 0 ? Math.max(0, Math.floor(free / perPage)) : 0;
+  return { pages, needed, free, over, perPage: Math.round(perPage), fits };
+}
+
 export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
   const [state, setState] = useState(STATES.IDLE);
   const [url, setUrl] = useState("");
@@ -39,10 +55,20 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [jobId, setJobId] = useState(null);
+  // Server-side KnowledgeSource id (returned by discover/hydrate) so callers
+  // can clean up an abandoned empty source.
+  const [knowledgeSourceId, setKnowledgeSourceId] = useState(null);
+  // Structured info from an over-the-character-limit stop (or null).
+  const [limitInfo, setLimitInfo] = useState(null);
 
   const pollRef = useRef(null);
   const onCompleteRef = useRef(onComplete);
   useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
+
+  // Mirror `discovered` into a ref so the polling closure (created once per
+  // build) can read the current list without being re-created on every change.
+  const discoveredRef = useRef(discovered);
+  useEffect(() => { discoveredRef.current = discovered; }, [discovered]);
 
   // ----------------------------------------------------------------
   // DISCOVER
@@ -57,6 +83,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
     setMessage("Looking for sitemap...");
     try {
       const result = await discoverWebsite(chatbotId, url.trim());
+      if (result.knowledge_source_id) setKnowledgeSourceId(result.knowledge_source_id);
       setDiscovered(result.discovered || []);
       // Pre-select non-junk URLs by default
       const initial = new Set(
@@ -135,9 +162,21 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
           onCompleteRef.current(status);
         } else if (["failed", "cancelled"].includes(status.status)) {
           stopPolling();
-          setError(status.error_message || `Build ${status.status}.`);
-          setState(STATES.FAILED);
           sessionStorage.removeItem(STORAGE_KEY(chatbotId));
+          setError(status.error_message || `Build ${status.status}.`);
+          // Over the KB character limit isn't a dead end — the user just
+          // picked too many pages. Drop back to SELECTING (the discovered
+          // list + current selection are preserved) so they can deselect and
+          // rebuild WITHOUT re-scanning the site. Any other failure is
+          // terminal → FAILED.
+          if (status.error_code === "kb_character_limit" && discoveredRef.current.length > 0) {
+            setProgress(0);
+            setMessage("");
+            setLimitInfo(parseLimitInfo(status.error_message));
+            setState(STATES.SELECTING);
+          } else {
+            setState(STATES.FAILED);
+          }
         }
       } catch (err) {
         const code = err?.response?.status;
@@ -176,6 +215,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
       return;
     }
     setError("");
+    setLimitInfo(null);
     setState(STATES.BUILDING);
     setProgress(0);
     setMessage("Queuing build...");
@@ -218,6 +258,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
         if (cancelled) return;
 
         if (remote.base_url) setUrl(remote.base_url);
+        if (remote.knowledge_source_id) setKnowledgeSourceId(remote.knowledge_source_id);
 
         const list = Array.isArray(remote.discovered) ? remote.discovered : [];
         setDiscovered(list);
@@ -292,6 +333,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
     setMessage("");
     setError("");
     setJobId(null);
+    setLimitInfo(null);
   }, [chatbotId, stopPolling]);
 
   return {
@@ -300,6 +342,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
     url, setUrl,
     discovered, selected,
     progress, message, error, jobId,
+    knowledgeSourceId, limitInfo,
 
     // actions
     discover, build, reset,

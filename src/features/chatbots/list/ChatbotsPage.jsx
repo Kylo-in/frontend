@@ -120,7 +120,7 @@ export default function Dashboard() {
         name:        uniqueName(`Chatbot ${chatbots.length + 1}`),
         description: "New chatbot",
         temperature: 0.7,
-        model:       "gpt-4o-mini",
+        model:       "gpt-5-nano",
       };
       const payload = { ...defaults, ...(override || {}) };
       if (override?.name) payload.name = uniqueName(override.name);

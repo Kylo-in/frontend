@@ -16,7 +16,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   MessageSquare, CheckCircle2, Clock, Users,
   ArrowUpRight, ArrowDownRight, ArrowRight, Globe,
-  Sparkles, BarChart3, BookOpen, Plus, RefreshCw,
+  Sparkles, BarChart3, BookOpen, Plus, RefreshCw, ThumbsUp, Info,
 } from "lucide-react";
 import {
   AreaChart, Area, LineChart, Line,
@@ -156,24 +156,40 @@ export default function AnalyticsDashboard() {
         value: fmtNum(s.total_conversations), unit: "",
         spark: series.map((p) => p.total),
         delta: trendPct(series.map((p) => p.total)),
+        tip: "Total visitor conversations your bots handled in the selected period. Your own dashboard test chats are excluded.",
       },
       {
         icon: CheckCircle2, label: "Resolution rate", tone: GREEN,
         value: s.resolution_rate != null ? String(s.resolution_rate) : "0", unit: "%",
         spark: series.map((p) => p.resPct),
         delta: trendPct(series.map((p) => p.resPct)), deltaUnit: "pp",
+        tip: "Share of conversations the bot resolved on its own, without being handed off to a human agent.",
       },
       {
         icon: Clock, label: "Avg first response", tone: BLUE,
         value: rt != null ? String(rt) : "—", unit: rt != null ? "s" : "",
         spark: series.map((p) => p.rt ?? 0),
         delta: trendPct(series.map((p) => p.rt).filter((v) => v != null)),
+        tip: "Average time the bot took to send its first reply in a conversation, in seconds.",
       },
       {
         icon: Users, label: "Human handoffs", tone: AMBER,
         value: String(s.escalated ?? 0), unit: "",
         spark: series.map((p) => p.escalated),
         delta: trendPct(series.map((p) => p.escalated)),
+        tip: "Conversations escalated to a human agent during the period.",
+      },
+      {
+        icon: ThumbsUp, label: "Satisfaction", tone: GREEN,
+        value: s.satisfaction_rate != null ? String(s.satisfaction_rate) : "—",
+        unit: s.satisfaction_rate != null ? "%" : "",
+        spark: [],
+        delta: null,
+        // Raw 👍/👎 tallies shown where the sparkline would be.
+        sub: (s.rated_messages || 0) > 0
+          ? `👍 ${s.positive_ratings || 0} · 👎 ${s.negative_ratings || 0}`
+          : "No ratings yet",
+        tip: "Of the replies visitors actually rated, the share that got a 👍. This counts ratings (👍/👎), not conversations — so a few ratings can read as a high or low percentage.",
       },
     ];
   }, [summary, series]);
@@ -225,7 +241,7 @@ export default function AnalyticsDashboard() {
         ) : (
           <>
             {/* ── KPI row ── */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 16, marginBottom: 16 }}>
               {kpis.map((k, i) => <KpiCard key={i} k={k} loading={loading} />)}
             </div>
 
@@ -241,6 +257,7 @@ export default function AnalyticsDashboard() {
             <div style={{ display: "grid", gridTemplateColumns: "1.9fr 1fr", gap: 16, marginBottom: 16 }}>
               <Card>
                 <CardTitle title="Conversation volume" sub="Total vs auto-resolved"
+                  tip="Daily conversations over time — the total line vs. how many the bot auto-resolved without a human."
                   right={<div style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 11, color: "var(--ink-400)" }}>Auto-resolved</div>
                     <div style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-900)" }}>{overallAuto}</div>
@@ -269,7 +286,8 @@ export default function AnalyticsDashboard() {
               </Card>
 
               <Card>
-                <CardTitle title="Resolution rate" sub="Share auto-resolved without a human" />
+                <CardTitle title="Resolution rate" sub="Share auto-resolved without a human"
+                  tip="Daily percentage of conversations the bot resolved on its own, without handing off to a human." />
                 <div style={{ height: 240 }}>
                   {loading ? <Skeleton h={240} /> : (
                     <ResponsiveContainer width="100%" height="100%">
@@ -291,6 +309,7 @@ export default function AnalyticsDashboard() {
               <Card pad={0}>
                 <div style={{ padding: 20 }}>
                   <CardTitle title="Performance by chatbot" sub="Ranked by conversation volume"
+                    tip="Each bot's conversation volume, resolution and message totals, ranked by volume."
                     right={<a href="/chatbots" style={linkBtn}>Manage <ArrowRight size={14} /></a>} />
                 </div>
                 <div style={{ overflowX: "auto" }}>
@@ -337,7 +356,8 @@ export default function AnalyticsDashboard() {
               </Card>
 
               <Card>
-                <CardTitle title="Top questions" sub="Most asked across all bots" />
+                <CardTitle title="Top questions" sub="Most asked across all bots"
+                  tip="The most frequently asked visitor questions across all your bots in this period." />
                 {loading ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} h={28} />)}
@@ -382,6 +402,7 @@ function KpiCard({ k, loading }) {
           <k.icon size={14} style={{ color: "var(--ink-500)" }} />
         </span>
         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-600)" }}>{k.label}</span>
+        {k.tip && <InfoTip text={k.tip} />}
         <span style={{ marginLeft: "auto" }}>
           {!loading && <Delta value={k.delta} unit={k.deltaUnit ?? "%"} goodWhenUp={goodWhenUp} />}
         </span>
@@ -390,13 +411,18 @@ function KpiCard({ k, loading }) {
         <div style={{ fontSize: 30, fontWeight: 700, color: "var(--ink-900)", lineHeight: 1 }}>
           {loading ? <Skeleton h={30} w={64} /> : <>{k.value}<span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink-400)", marginLeft: 2 }}>{k.unit}</span></>}
         </div>
-        <div style={{ width: 96, height: 38 }}>
+        <div style={{ width: 96, height: 38, display: "flex", alignItems: "flex-end", justifyContent: "flex-end" }}>
           {!loading && k.spark.some((v) => v) && (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={k.spark.map((v, i) => ({ i, v }))}>
                 <Line type="monotone" dataKey="v" stroke={k.tone} strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
+          )}
+          {!loading && !k.spark.some((v) => v) && k.sub && (
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-500)", whiteSpace: "nowrap", textAlign: "right" }}>
+              {k.sub}
+            </span>
           )}
         </div>
       </div>
@@ -427,11 +453,53 @@ function Card({ children, style, pad = 20 }) {
   );
 }
 
-function CardTitle({ title, sub, right }) {
+// Small ⓘ icon that reveals a short description on hover/focus.
+function InfoTip({ text }) {
+  const [show, setShow] = useState(false);
+  return (
+    <span
+      style={{ position: "relative", display: "inline-flex", alignItems: "center" }}
+      onMouseEnter={() => setShow(true)}
+      onMouseLeave={() => setShow(false)}
+    >
+      <button
+        type="button"
+        aria-label={text}
+        onFocus={() => setShow(true)}
+        onBlur={() => setShow(false)}
+        style={{
+          border: "none", background: "transparent", padding: 0, margin: 0,
+          display: "inline-flex", cursor: "help", color: "var(--ink-400)",
+        }}
+      >
+        <Info size={13} />
+      </button>
+      {show && (
+        <span
+          role="tooltip"
+          style={{
+            position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)",
+            zIndex: 50, width: 220, padding: "8px 10px", borderRadius: 8,
+            background: "var(--ink-900)", color: "var(--surface)",
+            fontSize: 11.5, fontWeight: 500, lineHeight: 1.45, textAlign: "left",
+            boxShadow: "0 6px 22px rgba(0,0,0,0.20)", pointerEvents: "none",
+          }}
+        >
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function CardTitle({ title, sub, right, tip }) {
   return (
     <div style={{ display: "flex", alignItems: "flex-start", marginBottom: 16 }}>
       <div>
-        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-900)" }}>{title}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-900)" }}>{title}</span>
+          {tip && <InfoTip text={tip} />}
+        </div>
         {sub && <div style={{ fontSize: 12, color: "var(--ink-500)", marginTop: 2 }}>{sub}</div>}
       </div>
       {right && <div style={{ marginLeft: "auto" }}>{right}</div>}

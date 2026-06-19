@@ -41,6 +41,13 @@ export const fetchToolCatalog = async () => {
   return response.data; // { tools: [{ key, name, description, requires_config }] }
 };
 
+// ── Models ───────────────────────────────────────────────────
+// Catalog of selectable AI models (drives the Behaviour-tab model picker).
+export const fetchModelCatalog = async () => {
+  const response = await kyloAPI.get("/chatbots/chatbot/models/catalog/");
+  return response.data; // { models: [{ value, label, sub, badge, min_tier, is_reasoning }] }
+};
+
 // Persist a bot's enabled tools + per-tool config. Reuses the chatbot PATCH.
 export const updateChatbotTools = async (chatbotId, { enabled_tools, tool_config }) => {
   const payload = {};

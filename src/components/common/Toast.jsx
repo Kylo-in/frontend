@@ -16,19 +16,28 @@
 //   duration  number   — ms before auto-dismiss; 0 = no auto-dismiss (default: 3000)
 
 import React, { useEffect } from 'react';
-import { badges, utils } from '@/config/theme';
+import { utils } from '@/config/theme';
 
 // ------------------------------------------------------------------
-// Per-type styles
-// Reuses the badges color token — same semantic shape:
-//   light background + dark text + DEFAULT border
-// This keeps Toast visually consistent with Badge components.
+// Per-type accent + tint.
+// The toast body sits on the theme-aware --surface token (white in light
+// mode, near-black in dark mode) so it matches every other panel. The only
+// per-type color is a saturated semantic accent (icon + left bar) and a
+// muted tint behind the icon — both pulled from the CSS-variable scale,
+// which the dark theme already re-maps (e.g. --green-50 → dark green). This
+// is what keeps the toast on-theme instead of the old fixed light-green card.
 // ------------------------------------------------------------------
-const typeStyles = {
-  success: `${badges.success} border-success`,
-  error:   `${badges.error}   border-error`,
-  info:    `${badges.info}    border-info`,
-  warning: `${badges.warning} border-warning`,
+const typeAccent = {
+  success: 'var(--green)',
+  error:   'var(--red)',
+  warning: 'var(--amber)',
+  info:    'var(--accent)',
+};
+const typeTint = {
+  success: 'var(--green-50)',
+  error:   'var(--red-50)',
+  warning: 'var(--amber-50)',
+  info:    'var(--accent-100)',
 };
 
 // ------------------------------------------------------------------
@@ -71,30 +80,39 @@ const Toast = ({ message, type = 'success', onClose, duration = 3000 }) => {
     return () => clearTimeout(timer);
   }, [duration, onClose]);
 
+  const accent = typeAccent[type] || typeAccent.info;
+  const tint   = typeTint[type]   || typeTint.info;
+
   return (
     // Positioning wrapper — animation targets this element.
     // animate-slide-in-right comes from theme.js → tailwind.config.js.
-    // No inline <style> or CSS file needed.
     <div
       className="fixed top-4 right-4 z-[100000] animate-slide-in-right"
       role="alert"
       aria-live="polite"
     >
       <div
-        className={`
-          ${typeStyles[type]}
-          border rounded-xl
-          shadow-blue-lg
-          p-4
-          flex items-start gap-3
-          max-w-md w-full
-        `}
+        className="rounded-xl p-4 flex items-start gap-3 max-w-md w-full backdrop-blur-sm"
+        style={{
+          background: 'var(--surface)',
+          border: '1px solid var(--hairline)',
+          borderLeft: `3px solid ${accent}`,
+          boxShadow: 'var(--shadow-lg)',
+        }}
       >
-        {/* Icon */}
-        {icons[type]}
+        {/* Icon chip — tinted circle + saturated semantic color */}
+        <span
+          className="flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-full"
+          style={{ background: tint, color: accent }}
+        >
+          {icons[type]}
+        </span>
 
         {/* Message */}
-        <p className="flex-1 text-body-small font-medium">
+        <p
+          className="flex-1 text-body-small font-medium pt-0.5"
+          style={{ color: 'var(--ink-900)' }}
+        >
           {message}
         </p>
 
@@ -102,12 +120,8 @@ const Toast = ({ message, type = 'success', onClose, duration = 3000 }) => {
         <button
           onClick={onClose}
           aria-label="Dismiss notification"
-          className={`
-            flex-shrink-0
-            text-neutral-400
-            hover:text-neutral-600
-            ${utils.transition}
-          `}
+          className={`flex-shrink-0 ${utils.transition} hover:opacity-100 opacity-70`}
+          style={{ color: 'var(--ink-400)' }}
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

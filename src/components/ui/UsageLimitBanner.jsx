@@ -54,7 +54,7 @@ export default function UsageLimitBanner() {
         tone="error"
         Icon={AlertTriangle}
         title={`${cap(usageBlocked.label)} limit reached`}
-        message={`You've used ${usageBlocked.used} of ${usageBlocked.max} ${usageBlocked.label} on your current plan.`}
+        message={`You've used ${compact(usageBlocked.used)} of ${compact(usageBlocked.max)} ${usageBlocked.label} on your current plan.`}
         cta="Upgrade plan"
         onCta={() => navigate("/profile?tab=subscription&view=plans")}
       />
@@ -69,7 +69,7 @@ export default function UsageLimitBanner() {
         tone="warning"
         Icon={AlertTriangle}
         title={`You've used ${pct}% of your ${usageWarning.label}`}
-        message={`${usageWarning.used} of ${usageWarning.max} used. Upgrade now to avoid running out.`}
+        message={`${compact(usageWarning.used)} of ${compact(usageWarning.max)} used. Upgrade now to avoid running out.`}
         cta="Upgrade plan"
         onCta={() => navigate("/profile?tab=subscription&view=plans")}
         onDismiss={() => {
@@ -85,6 +85,18 @@ export default function UsageLimitBanner() {
 
 function cap(s) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+// Compact number: 92886 → "92.9K", 100000 → "100K", 2000000 → "2M".
+function compact(n) {
+  if (n === -1 || n == null) return "Unlimited";
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) {
+    const v = n / 1000;
+    return `${v % 1 === 0 ? v : v.toFixed(1)}K`;
+  }
+  const v = n / 1_000_000;
+  return `${v % 1 === 0 ? v : v.toFixed(1)}M`;
 }
 
 function Banner({ tone, Icon, title, message, cta, onCta, onDismiss }) {

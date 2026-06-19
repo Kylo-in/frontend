@@ -88,11 +88,56 @@ export const verifyUpgrade = async ({
   return response.data;
 };
 
+// Lazy-load the Razorpay checkout SDK. Used to live in index.html as an
+// eager <script> tag, which cost every page ~60 asset fetches for payment
+// methods (Google Pay / Apple Pay / UPI chunks) before checkout was ever
+// opened. Now we only pay that cost when the user actually clicks Subscribe
+// or Upgrade. Idempotent — repeated calls reuse the already-loaded SDK.
+let _razorpayLoadPromise = null;
+const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
+
+function loadRazorpayScript() {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+  if (_razorpayLoadPromise) return _razorpayLoadPromise;
+
+  _razorpayLoadPromise = new Promise((resolve) => {
+    // If the tag is already in the DOM (e.g. a future return to the
+    // eager-load pattern), don't duplicate it — just wait for it.
+    const existing = document.querySelector(`script[src="${RAZORPAY_SCRIPT_URL}"]`);
+    const script = existing || document.createElement("script");
+    if (!existing) {
+      script.src = RAZORPAY_SCRIPT_URL;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    script.addEventListener("load", () => resolve(!!window.Razorpay));
+    script.addEventListener("error", () => {
+      _razorpayLoadPromise = null; // allow retry on next click
+      console.error("Razorpay SDK failed to load.");
+      resolve(false);
+    });
+  });
+  return _razorpayLoadPromise;
+}
+
 // Razorpay Checkout in `order_id` mode (proration is a one-shot, not a
 // recurring sub). Same callback shape as `openRazorpayCheckout`.
-export const openRazorpayUpgradeCheckout = (checkoutConfig, onSuccess, onDismiss) => {
-  if (!window.Razorpay) {
-    console.error("Razorpay SDK not loaded. Add the script tag to index.html.");
+export const openRazorpayUpgradeCheckout = async (checkoutConfig, onSuccess, onDismiss) => {
+  const ok = await loadRazorpayScript();
+  if (!ok || !window.Razorpay) {
+    console.error("Razorpay SDK could not be loaded.");
+    return;
+  }
+  if (!checkoutConfig?.key_id) {
+    // Backend returns "" when RAZORPAY_KEY_ID is unset (dev env without
+    // credentials). Without a key, the SDK fetches /build/undefined and
+    // 403s — bail early with a clear console message instead.
+    console.error("Razorpay key_id missing from backend response. Is RAZORPAY_KEY_ID set?");
     return;
   }
   const rzp = new window.Razorpay({
@@ -127,10 +172,20 @@ export const fetchInvoicePdfUrl = async (invoiceId) => {
 };
 
 // ── Razorpay checkout modal ──────────────────────────────────
-export const openRazorpayCheckout = (checkoutConfig, onSuccess, onDismiss) => {
-  if (!window.Razorpay) {
-    console.error("Razorpay SDK not loaded. Add the script tag to index.html.");
-    return;
+export const openRazorpayCheckout = async (checkoutConfig, onSuccess, onDismiss) => {
+  // Lazy-load the SDK on demand — same as openRazorpayUpgradeCheckout. The
+  // script no longer lives in index.html (it cost every page ~60 asset
+  // fetches), so this path MUST load it itself. Throwing on failure lets the
+  // caller's catch reset its busy state instead of leaving the button stuck.
+  const ok = await loadRazorpayScript();
+  if (!ok || !window.Razorpay) {
+    console.error("Razorpay SDK could not be loaded.");
+    throw new Error("Razorpay checkout couldn't load. Check your connection and try again.");
+  }
+  if (!checkoutConfig?.key_id) {
+    // Backend returns "" when RAZORPAY_KEY_ID is unset (dev env without creds).
+    console.error("Razorpay key_id missing from backend response. Is RAZORPAY_KEY_ID set?");
+    throw new Error("Payments aren't configured. Please contact support.");
   }
 
   const options = {

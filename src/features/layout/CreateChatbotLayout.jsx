@@ -132,7 +132,7 @@ export default function CreateChatbotLayout() {
           { id: 1, name: "Knowledge",  icon: Layers,   route: "website"  },
           { id: 2, name: "Deploy",     icon: Rocket,   route: "embed"    },
           { id: 3, name: "Behaviour",  icon: Cpu,      route: "behavior",  postLaunch: true },
-          { id: 4, name: "Skills",     icon: Sparkles, route: "skills",    postLaunch: true },
+          { id: 4, name: "Skills",     icon: Sparkles, route: "skills",    postLaunch: true, comingSoon: true },
           { id: 5, name: "Flows",      icon: GitBranch,route: "flows",     postLaunch: true, comingSoon: true },
           { id: 6, name: "Appearance", icon: Palette,  route: "customize", postLaunch: true },
         ];
@@ -146,7 +146,7 @@ export default function CreateChatbotLayout() {
       const grouped = [
         { name: "Behaviour",  icon: Cpu,       route: "behavior", group: "Agent"     },
         { name: "Knowledge",  icon: Layers,    route: "sources",  group: "Knowledge" },
-        { name: "Skills",     icon: Sparkles,  route: "skills",   group: "Abilities" },
+        { name: "Skills",     icon: Sparkles,  route: "skills",   group: "Abilities", comingSoon: true },
         { name: "Appearance", icon: Palette,   route: "customize",group: "Widget"    },
         { name: "Deploy",     icon: Rocket,    route: "embed",    group: "Widget"    },
         { name: "Flows",      icon: GitBranch, route: "flows",    group: "Advanced",  comingSoon: true },

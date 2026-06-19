@@ -33,6 +33,19 @@ function markWarnDismissed(metric) {
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
+// Compact number for banners: 92886 → "92.9K", 100000 → "100K", 2000000 → "2M".
+// Keeps long character counts readable instead of "92886 of 100000".
+const compact = (n) => {
+  if (n === -1 || n == null) return "Unlimited";
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) {
+    const v = n / 1000;
+    return `${v % 1 === 0 ? v : v.toFixed(1)}K`;
+  }
+  const v = n / 1_000_000;
+  return `${v % 1 === 0 ? v : v.toFixed(1)}M`;
+};
+
 // Per-severity palette (matches the old banners).
 const PALETTE = {
   info:    { bg: "linear-gradient(135deg, #1e3a5f 0%, #1e40af 50%, #1e3a5f 100%)", border: "rgba(96,165,250,0.3)",  accent: "#93c5fd", ctaFg: "#1e40af", badge: "Free Trial" },
@@ -103,7 +116,7 @@ export default function AlertStrip() {
       id: "usage-blocked",
       tone: "error",
       title: `${cap(usageBlocked.label)} limit reached`,
-      message: `You've used ${usageBlocked.used} of ${usageBlocked.max} ${usageBlocked.label} on your current plan.`,
+      message: `You've used ${compact(usageBlocked.used)} of ${compact(usageBlocked.max)} ${usageBlocked.label} on your current plan.`,
       ctaLabel: "Upgrade plan",
       onCta: goSubscription,
       onDismiss: null,
@@ -116,7 +129,7 @@ export default function AlertStrip() {
       id: `usage-warn-${usageWarning.key}`,
       tone: "warning",
       title: `You've used ${pct}% of your ${usageWarning.label}`,
-      message: `${usageWarning.used} of ${usageWarning.max} used. Upgrade now to avoid running out.`,
+      message: `${compact(usageWarning.used)} of ${compact(usageWarning.max)} used. Upgrade now to avoid running out.`,
       ctaLabel: "Upgrade plan",
       onCta: goSubscription,
       onDismiss: () => { markWarnDismissed(usageWarning); force((n) => n + 1); },

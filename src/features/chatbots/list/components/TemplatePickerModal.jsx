@@ -110,7 +110,7 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
       onCreate({
         name: finalName,
         temperature: 0.7,
-        model: "gpt-4o-mini",
+        model: "gpt-5-nano",
         personality: selected.personality,
         initial_greeting: selected.greeting,
         system_instructions: selected.systemPrompt,

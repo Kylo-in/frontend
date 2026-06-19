@@ -186,11 +186,13 @@ export default function App() {
                       <Route path="sources"     element={<ErrorBoundary><Sources /></ErrorBoundary>} />
                       {/* Backward-compat: legacy /train bookmarks redirect to /sources */}
                       <Route path="train"       element={<Navigate to="../sources" replace />} />
-                      {/* Skills is now live (tool catalog + enabled_tools/
-                          tool_config autosave). Flows stays gated until it
-                          ships — direct hits to /flows redirect to /identity. */}
-                      <Route path="skills"      element={<ErrorBoundary><SkillsTab /></ErrorBoundary>} />
-                      <Route path="flows"       element={<Navigate to="../identity" replace />} />
+                      {/* Skills + Flows are both gated until they ship. Direct
+                          URL hits redirect to /behavior (the natural landing
+                          tab for an existing bot). Lift the redirects once
+                          each feature is shippable — also lift the
+                          `comingSoon: true` flag in CreateChatbotLayout.jsx. */}
+                      <Route path="skills"      element={<Navigate to="../behavior" replace />} />
+                      <Route path="flows"       element={<Navigate to="../behavior" replace />} />
                       <Route path="customize"   element={<ErrorBoundary><Step3Customize /></ErrorBoundary>} />
                       <Route path="embed"       element={<ErrorBoundary><Step4EmbedWidget /></ErrorBoundary>} />
                     </Route>

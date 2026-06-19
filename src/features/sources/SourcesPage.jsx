@@ -7,6 +7,7 @@
 // resuming a source, and deleting.
 
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Globe, FileText, Type, Plus, Trash2,
   RefreshCw, AlertCircle, CheckCircle2,
@@ -96,6 +97,15 @@ function tokensLabel(words) {
   return String(words);
 }
 
+// Characters are the unit the plan limit is denominated in, so the source
+// rows + header show characters (not words). Mirrors the "50K characters"
+// framing on the plan cards.
+function charsLabel(chars) {
+  if (!chars || chars <= 0) return "—";
+  if (chars >= 1000) return `${(chars / 1000).toFixed(1)}k`;
+  return String(chars);
+}
+
 function bytesLabel(n) {
   if (n == null) return "—";
   if (n < 1024) return `${n} B`;
@@ -126,6 +136,8 @@ function mapSource(ks) {
     pages:       ks.website_crawl?.pages_count ?? ks.website_crawl?.pages_crawled ?? doc?.page_count ?? 0,
     tokens:      tokensLabel(effectiveTokens),
     tokensRaw:   effectiveTokens,
+    characters:    charsLabel(ks.total_characters ?? 0),
+    charactersRaw: ks.total_characters ?? 0,
     fileType:    doc?.file_type || null,
     fileSize:    doc?.file_size ?? null,
     textContent: text?.content ?? null,
@@ -133,6 +145,122 @@ function mapSource(ks) {
     progress:    ks.latest_job?.progress_percentage ?? null,
     progressMsg: ks.latest_job?.progress_message    ?? null,
   };
+}
+
+// ── Shared KB character-budget gauge ──────────────────────────────────────────
+// The character cap is the REAL knowledge-base limit (plan cards say "50K
+// characters"), so every add-source path shows the same used/remaining bar —
+// not just the website tab. Read once from the subscription usage snapshot.
+//
+// `over` (caller-computed: would-this-action exceed headroom) flips the bar +
+// border red. `children` is an optional caption the caller composes (e.g. the
+// live "uses ~N chars, ~M free" line). Renders nothing on unlimited plans.
+
+export function useCharBudget() {
+  const { getUsage } = useSubscription();
+  const b = getUsage?.("characters");
+  if (!b || b.unlimited || !(b.max > 0)) {
+    return { tracked: false, used: 0, max: 0, headroom: null, full: false };
+  }
+  const headroom = Math.max(0, b.max - b.used);
+  return { tracked: true, used: b.used, max: b.max, headroom, full: b.used >= b.max };
+}
+
+function KbBudgetGauge({ over = false, children }) {
+  const { tracked, used, max, full } = useCharBudget();
+  if (!tracked) return null;
+  const danger = over || full;
+  const pct = Math.min(100, (used / max) * 100);
+  return (
+    <div style={{
+      border: `1px solid ${danger ? "var(--red)" : "var(--hairline)"}`,
+      borderRadius: 10, padding: "10px 14px",
+      background: danger ? "var(--red-50)" : "var(--surface-sunk)",
+    }}>
+      <div style={{
+        display: "flex", justifyContent: "space-between",
+        fontSize: 12, fontWeight: 600,
+        color: danger ? "var(--red)" : "var(--ink-700)", marginBottom: 6,
+      }}>
+        <span>Knowledge base</span>
+        <span style={{ fontVariantNumeric: "tabular-nums" }}>
+          {used.toLocaleString()} / {max.toLocaleString()} characters
+        </span>
+      </div>
+      <div style={{ height: 6, borderRadius: 99, background: "var(--ink-100, #E2E8F0)", overflow: "hidden" }}>
+        <div style={{
+          width: `${pct}%`, height: "100%",
+          background: danger ? "var(--red)" : "var(--accent)",
+          transition: "width 200ms ease",
+        }} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// Hard-stop banner shown when the KB is already at the character cap. Mirrors
+// the server's fail-fast 402 — the add buttons are disabled alongside it so the
+// user can't kick off a doomed ingest.
+function KbFullBanner() {
+  const navigate = useNavigate();
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", gap: 10,
+      padding: "10px 12px", borderRadius: 10,
+      background: "var(--red-50)", border: "1px solid var(--red)",
+      fontSize: 12.5, color: "var(--red)",
+    }}>
+      <AlertCircle size={15} style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1 }}>
+        Your knowledge base is full. Delete a source to free characters, or
+        upgrade for a higher limit.
+      </span>
+      <button
+        onClick={() => navigate("/profile?tab=subscription&view=plans")}
+        style={{
+          flexShrink: 0, padding: "6px 12px", borderRadius: 7, border: "none",
+          background: "var(--red)", color: "#fff", fontSize: 12, fontWeight: 700,
+          cursor: "pointer",
+        }}
+      >
+        Upgrade
+      </button>
+    </div>
+  );
+}
+
+// Actionable recovery panel shown after a website build stops on the character
+// limit. Uses the REAL measured numbers from the failed build (not an estimate)
+// to tell the user exactly how far over they are and how many pages will fit,
+// so they can deselect and rebuild in place — or upgrade.
+function LimitRecoveryBanner({ info, selectedCount }) {
+  const navigate = useNavigate();
+  const { over, fits } = info;
+  const stillOver = selectedCount > fits;
+  return (
+    <div style={{
+      border: "1px solid var(--red)", borderRadius: 10,
+      background: "var(--red-50)", padding: "10px 14px",
+      display: "flex", alignItems: "center", gap: 12,
+    }}>
+      <AlertCircle size={16} color="var(--red)" style={{ flexShrink: 0 }} />
+      <p style={{ margin: 0, flex: 1, fontSize: 12.5, color: "var(--red)", lineHeight: 1.45 }}>
+        <b>~{over.toLocaleString()} characters over.</b>{" "}
+        {stillOver ? `Keep about ${fits} pages (deselect ${selectedCount - fits}).` : "Fits now — Build again."}
+      </p>
+      <button
+        onClick={() => navigate("/profile?tab=subscription&view=plans")}
+        style={{
+          flexShrink: 0, padding: "6px 12px", borderRadius: 7, border: "none",
+          background: "var(--red)", color: "#fff", fontSize: 12, fontWeight: 700,
+          cursor: "pointer",
+        }}
+      >
+        Upgrade
+      </button>
+    </div>
+  );
 }
 
 // ── Add Source Modal — tabs (Website / Document) ──────────────────────────────
@@ -390,6 +518,7 @@ function WebsiteTab({ chatbotId, onCreated, onClose, onBusyChange }) {
     url, setUrl,
     discovered, selected,
     progress, message, error,
+    knowledgeSourceId, limitInfo,
     discover, build: startBuild, reset,
     toggleUrl, selectAll, selectNone, selectNonJunk,
   } = build;
@@ -401,6 +530,19 @@ function WebsiteTab({ chatbotId, onCreated, onClose, onBusyChange }) {
   const isDone        = state === STATES.DONE;
   const isFailed      = state === STATES.FAILED;
 
+  // ── Character budget (the real KB limit) ─────────────────────────────────
+  // Show REAL used/free up front. We deliberately do NOT pre-estimate the cost
+  // of the selection: page sizes vary hugely and the old per-page guess
+  // (~2,000 chars/page) was misleading — it made the gauge tick up 2k per
+  // selected page even though full pages are scraped and indexed. The exact
+  // character count is measured after scraping; if it doesn't fit, the build
+  // stops and brings the user back here to deselect.
+  const { getUsage } = useSubscription();
+  const charBudget = getUsage?.("characters");
+  const charsHeadroom = (charBudget && !charBudget.unlimited && charBudget.max > 0)
+    ? Math.max(0, charBudget.max - charBudget.used)
+    : null;
+
   // Surface "busy" up to the modal so backdrop / Escape close are
   // guarded while a discovery or build is running. Re-runs whenever the
   // hook's phase moves.
@@ -408,6 +550,36 @@ function WebsiteTab({ chatbotId, onCreated, onClose, onBusyChange }) {
     onBusyChange?.(isDiscovering || isBuilding);
     return () => onBusyChange?.(false);
   }, [isDiscovering, isBuilding, onBusyChange]);
+
+  // Surface scan/build errors through the app-wide toast — EXCEPT the
+  // over-the-character-limit stop, which we render as an actionable inline
+  // panel (deselect / upgrade) instead of a transient red toast.
+  useEffect(() => {
+    if (error && !limitInfo) toast.error(error);
+  }, [error, limitInfo]);
+
+  // Auto-clean an abandoned dud: if the user closes the modal after a build
+  // that stopped on the character limit and the source never indexed anything,
+  // delete the empty shell so it doesn't linger as a "failed" row. SAFE: we
+  // re-check total_characters first and only delete when it's 0 — a source
+  // with any real content (e.g. a re-crawl that kept its prior index) is never
+  // touched. Refs so the unmount cleanup reads the latest values.
+  const ksIdRef     = useRef(knowledgeSourceId);
+  const limitRef    = useRef(limitInfo);
+  const doneRef     = useRef(isDone);
+  useEffect(() => { ksIdRef.current = knowledgeSourceId; }, [knowledgeSourceId]);
+  useEffect(() => { limitRef.current = limitInfo; }, [limitInfo]);
+  useEffect(() => { doneRef.current = isDone; }, [isDone]);
+  useEffect(() => () => {
+    if (!ksIdRef.current || !limitRef.current || doneRef.current) return;
+    getKnowledgeSource(ksIdRef.current)
+      .then((s) => {
+        if ((s?.total_characters ?? 0) === 0 && !s?.is_processing) {
+          deleteKnowledgeSource(ksIdRef.current).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const urlValid = (() => {
     try {
@@ -461,6 +633,48 @@ function WebsiteTab({ chatbotId, onCreated, onClose, onBusyChange }) {
             We'll look for a sitemap or shallow-crawl the URL, then let you
             choose which pages to index.
           </p>
+        )}
+
+        {/* Over-the-limit recovery — actionable, not a bare error. Shows the
+            REAL measured cost from the failed build and how many pages fit. */}
+        {isSelecting && limitInfo && (
+          <LimitRecoveryBanner info={limitInfo} selectedCount={selected.size} />
+        )}
+
+        {/* Character budget gauge — the real KB limit, shown up front. */}
+        {charBudget && !charBudget.unlimited && charBudget.max > 0 && (
+          <div style={{
+            border: "1px solid var(--hairline)", borderRadius: 10,
+            padding: "10px 14px", background: "var(--surface-sunk)",
+          }}>
+            <div style={{
+              display: "flex", justifyContent: "space-between",
+              fontSize: 12, fontWeight: 600, color: "var(--ink-700)", marginBottom: 6,
+            }}>
+              <span>Knowledge base</span>
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                {charBudget.used.toLocaleString()} / {charBudget.max.toLocaleString()} characters
+              </span>
+            </div>
+            <div style={{
+              height: 6, borderRadius: 99,
+              background: "var(--ink-100, #E2E8F0)", overflow: "hidden",
+            }}>
+              <div style={{
+                width: `${Math.min(100, (charBudget.used / charBudget.max) * 100)}%`,
+                height: "100%",
+                background: "var(--accent)",
+                transition: "width 200ms ease",
+              }} />
+            </div>
+            {isSelecting && selected.size > 0 && (
+              <p style={{ margin: "8px 0 0", fontSize: 11.5, color: "var(--ink-500)" }}>
+                {selected.size} selected
+                {charsHeadroom != null ? ` · ~${charsHeadroom.toLocaleString()} characters free` : ""}
+                . Exact size measured after scraping.
+              </p>
+            )}
+          </div>
         )}
 
         {/* Discovered list */}
@@ -551,7 +765,8 @@ function WebsiteTab({ chatbotId, onCreated, onClose, onBusyChange }) {
           </div>
         )}
 
-        {error && <ModalError>{error}</ModalError>}
+        {/* Errors are shown via the app-wide toast (see effect above), not an
+            inline red box. The FAILED state still offers "Start over" below. */}
       </div>
 
       <ModalFooter>
@@ -773,6 +988,11 @@ function DocumentTab({ chatbotId, onCreated, onClose, onBusyChange }) {
   const [createdKsId,  setCreatedKsId]  = useState(null);
   const inputRef = useRef(null);
 
+  // Character budget — the real KB cap. When it's full we hard-block the
+  // upload (the server now returns 402 immediately too); otherwise we show
+  // the gauge so the user sees the wall before they hit it.
+  const { tracked: charTracked, full: kbFull } = useCharBudget();
+
   // Surface "busy" up to the modal — uploading + indexing both count
   // as in-flight work that should block accidental backdrop / Escape close.
   useEffect(() => {
@@ -845,7 +1065,7 @@ function DocumentTab({ chatbotId, onCreated, onClose, onBusyChange }) {
   }, [phase, createdKsId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
-    if (!file || phase !== "pick") return;
+    if (!file || phase !== "pick" || kbFull) return;
     setErr(null);
     setPhase("uploading");
     setNetProgress(0);
@@ -881,6 +1101,10 @@ function DocumentTab({ chatbotId, onCreated, onClose, onBusyChange }) {
   return (
     <>
       <div style={{ padding: "20px 24px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
+
+        {/* KB character budget — always visible so the user knows where they
+            stand before uploading. Hard-block banner when it's full. */}
+        {phase === "pick" && charTracked && (kbFull ? <KbFullBanner /> : <KbBudgetGauge />)}
 
         {!file ? (
           <div
@@ -1022,7 +1246,7 @@ function DocumentTab({ chatbotId, onCreated, onClose, onBusyChange }) {
         {phase === "pick" ? (
           <>
             <ModalCancelButton onClick={onClose}>Cancel</ModalCancelButton>
-            <ModalPrimaryButton onClick={submit} disabled={!file}>
+            <ModalPrimaryButton onClick={submit} disabled={!file || kbFull}>
               Upload &amp; Index
             </ModalPrimaryButton>
           </>
@@ -1087,7 +1311,16 @@ function TextTab({ chatbotId, onCreated, onClose, onBusyChange }) {
   const trimmed = content.trim();
   const tooShort = trimmed.length > 0 && trimmed.length < TEXT_MIN_CHARS;
   const tooLong  = trimmed.length > TEXT_MAX_CHARS;
-  const canSubmit = trimmed.length >= TEXT_MIN_CHARS && !tooLong && phase === "edit";
+
+  // Character-cap awareness. Pasted text is ingested ~1:1, so trimmed.length
+  // is a close estimate of what this will add. Block submit when it would
+  // exceed remaining headroom (the text pipeline rejects an over-cap snippet
+  // wholesale, so catching it here saves a doomed job) or when the KB is full.
+  const { tracked: charTracked, headroom, full: kbFull } = useCharBudget();
+  const estChars   = trimmed.length;
+  const overBudget = charTracked && headroom != null && estChars > headroom;
+  const canSubmit  = trimmed.length >= TEXT_MIN_CHARS && !tooLong
+    && phase === "edit" && !kbFull && !overBudget;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -1118,6 +1351,20 @@ function TextTab({ chatbotId, onCreated, onClose, onBusyChange }) {
       <div style={{ padding: "20px 24px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
         {phase === "edit" && (
           <>
+            {charTracked && (kbFull ? <KbFullBanner /> : (
+              <KbBudgetGauge over={overBudget}>
+                {estChars > 0 && headroom != null && (
+                  <p style={{
+                    margin: "8px 0 0", fontSize: 11.5,
+                    color: overBudget ? "var(--red)" : "var(--ink-500)",
+                  }}>
+                    {overBudget
+                      ? `This text (~${estChars.toLocaleString()} characters) is more than your ~${headroom.toLocaleString()} free. Trim it or upgrade to add more.`
+                      : `This text uses ~${estChars.toLocaleString()} characters (you have ~${headroom.toLocaleString()} free).`}
+                  </p>
+                )}
+              </KbBudgetGauge>
+            ))}
             <ModalField label="Title (optional)">
               <input
                 value={title}
@@ -1366,7 +1613,7 @@ function SourceRow({ source, onDelete, onRecrawl, onTogglePause, onAddPages, onE
   // chip (it's already in the filename). Less noise, same info.
   const metaParts = [];
   if (source.pages > 0)        metaParts.push(`${source.pages} page${source.pages === 1 ? "" : "s"}`);
-  if (source.tokens !== "—")   metaParts.push(`${source.tokens} words`);
+  if (source.characters !== "—") metaParts.push(`${source.characters} characters`);
   if (source.fileSize != null) metaParts.push(bytesLabel(source.fileSize));
   metaParts.push(`updated ${source.updatedAt}`);
 
@@ -1588,7 +1835,15 @@ function ActionBtn({ children, onClick, title, danger, disabled }) {
 
 // ── Main page (bot-scoped) ────────────────────────────────────────────────────
 
-const PROCESSING_POLL_MS = 3000;
+// Live-progress polling cadence + safety caps. 3s was aggressive and produced
+// a request storm any time a stuck source was left in `is_processing=true`
+// without an `error_message` (e.g. when a worker is hard-killed before the
+// _handle_failure path runs). 5s smooths the request rate without making
+// progress feel stale; the hard caps below stop a stuck source from polling
+// the user's session to death.
+const PROCESSING_POLL_MS  = 5000;
+const PROCESSING_POLL_MAX_MS  = 10 * 60 * 1000;  // 10 minutes total
+const PROCESSING_POLL_MAX_HITS = 200;            // 200 polls / ~17 min wall
 
 export default function SourcesPage() {
   const ctx = useContext(ChatbotContext) || {};
@@ -1628,10 +1883,28 @@ export default function SourcesPage() {
   useEffect(() => { reload(); }, [chatbotId]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Poll while any source is processing so progress ticks live.
+  // SAFETY: capped on both wall-clock time AND poll count, so a backend row
+  // stuck in `is_processing=true` (e.g. from a worker hard-kill that bypassed
+  // the failure handler) can't trap the user in an infinite request storm.
   const hasProcessing = sources.some(s => s.status === "processing");
   useEffect(() => {
     if (!hasProcessing || !chatbotId) return;
+    const startedAt = Date.now();
+    let hits = 0;
     const id = setInterval(() => {
+      hits += 1;
+      if (hits > PROCESSING_POLL_MAX_HITS ||
+          Date.now() - startedAt > PROCESSING_POLL_MAX_MS) {
+        clearInterval(id);
+        // One last refresh so the UI doesn't get stuck on stale data.
+        listKnowledgeSources({ chatbot: chatbotId })
+          .then(data => {
+            const rows = Array.isArray(data) ? data : (data.results || []);
+            setSources(rows.map(mapSource));
+          })
+          .catch(() => {});
+        return;
+      }
       listKnowledgeSources({ chatbot: chatbotId })
         .then(data => {
           const rows = Array.isArray(data) ? data : (data.results || []);
@@ -1647,8 +1920,8 @@ export default function SourcesPage() {
     [sources, typeFilter]
   );
 
-  const totalTokens = useMemo(() =>
-    (filtered.filter(s => s.status === "ready" && s.isActive).reduce((sum, s) => sum + (s.tokensRaw || 0), 0) / 1000).toFixed(1),
+  const totalChars = useMemo(() =>
+    (filtered.filter(s => s.status === "ready" && s.isActive).reduce((sum, s) => sum + (s.charactersRaw || 0), 0) / 1000).toFixed(1),
     [filtered]
   );
 
@@ -1751,7 +2024,7 @@ export default function SourcesPage() {
   const subtitle = noSourcesAtAll
     ? "Ground answers in your own content."
     : <>
-        {totalSources} {totalSources === 1 ? "source" : "sources"} · {totalTokens}k active words
+        {totalSources} {totalSources === 1 ? "source" : "sources"} · {totalChars}k characters
         {error && <span style={{ color: "var(--red)", marginLeft: 8 }}>· failed to load</span>}
       </>;
 
@@ -1776,6 +2049,13 @@ export default function SourcesPage() {
             you're already over quota you need to see it before you reach
             for the launcher cards. */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
+          {/* Characters is the real KB cap — surface it first so a user at
+              the wall sees it before reaching for a launcher card. */}
+          <UsageLimitCallout
+            metric="characters"
+            warningCopy="You're close to your knowledge-base character limit. Delete a source to free room, or upgrade."
+            blockedCopy="Your knowledge base is full. Delete a source below to free characters, or upgrade for a higher limit."
+          />
           <UsageLimitCallout
             metric="documents"
             blockedCopy="Delete a document below to free room, or upgrade to add more."

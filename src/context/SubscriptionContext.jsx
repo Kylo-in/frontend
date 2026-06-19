@@ -143,6 +143,7 @@ const METRIC_META = {
   conversations: { key: "conversations", label: "conversations", noun: "conversation" },
   documents:     { key: "documents",     label: "documents",     noun: "document"     },
   pages:         { key: "pages",         label: "website pages", noun: "page"         },
+  characters:    { key: "characters",    label: "characters",    noun: "character"    },
 };
 
 export function buildUsageMetrics(sub) {
@@ -154,6 +155,7 @@ export function buildUsageMetrics(sub) {
     { ...METRIC_META.conversations, used: U.conversations_used ?? 0, max: L.max_conversations_per_month },
     { ...METRIC_META.documents,     used: U.documents_used     ?? 0, max: L.max_documents },
     { ...METRIC_META.pages,         used: U.pages_used         ?? 0, max: L.max_pages_scraped },
+    { ...METRIC_META.characters,    used: U.characters_used    ?? 0, max: L.max_kb_characters },
   ];
   return raw.map((m) => {
     const unlimited = m.max === -1 || m.max == null;

@@ -89,9 +89,15 @@ function toView(conv, bot) {
     createdAt: conv.created_at,
     updatedAt: conv.updated_at,
     preview: conv.last_message_preview || "No messages yet",
+    positiveCount: conv.positive_count || 0,
+    negativeCount: conv.negative_count || 0,
     messages: (conv.messages || [])
       .filter((m) => m.role !== "system")
-      .map((m) => ({ id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at) })),
+      .map((m) => ({
+        id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at),
+        rating: m.rating || null, ratingComment: m.rating_comment || "",
+        modelUsed: m.model_used || null, modelTier: m.model_tier || null,
+      })),
   };
 }
 
@@ -185,6 +191,8 @@ const TABS = [
   { key: "needs",    label: "Needs you" },
   { key: "ai",       label: "AI" },
   { key: "resolved", label: "Resolved" },
+  { key: "positive", label: "👍 Positive" },
+  { key: "negative", label: "👎 Negative" },
 ];
 
 // ── main ─────────────────────────────────────────────────────────────────────
@@ -204,12 +212,17 @@ export default function ConversationsInbox() {
     needs:    conversations.filter((c) => c.bucket === "needs").length,
     ai:       conversations.filter((c) => c.bucket === "ai").length,
     resolved: conversations.filter((c) => c.bucket === "resolved").length,
+    positive: conversations.filter((c) => c.positiveCount > 0).length,
+    negative: conversations.filter((c) => c.negativeCount > 0).length,
   }), [conversations]);
 
   const list = useMemo(() => {
     const term = search.trim().toLowerCase();
     return conversations.filter((c) => {
-      if (tab !== "all" && c.bucket !== tab) return false;
+      // Rating tabs filter by 👍/👎 tallies; the rest filter by bucket.
+      if (tab === "positive") { if (!(c.positiveCount > 0)) return false; }
+      else if (tab === "negative") { if (!(c.negativeCount > 0)) return false; }
+      else if (tab !== "all" && c.bucket !== tab) return false;
       if (term && !(`${c.name} ${c.preview} ${c.botName}`.toLowerCase().includes(term))) return false;
       return true;
     });
@@ -400,6 +413,18 @@ function ConvRow({ c, active, onClick }) {
           <span style={{ fontSize: 11, color: "var(--ink-400)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.botName}</span>
           <span style={{ color: "var(--hairline-2)" }}>·</span>
           <span style={{ fontSize: 11, fontWeight: 600, color: tone.color, whiteSpace: "nowrap" }}>{c.tag}</span>
+          {c.positiveCount > 0 && (
+            <span title={`${c.positiveCount} positive rating${c.positiveCount > 1 ? "s" : ""}`}
+              style={{ marginLeft: "auto", fontSize: 11, fontWeight: 700, color: "var(--green, #16a34a)", whiteSpace: "nowrap" }}>
+              👍 {c.positiveCount}
+            </span>
+          )}
+          {c.negativeCount > 0 && (
+            <span title={`${c.negativeCount} negative rating${c.negativeCount > 1 ? "s" : ""}`}
+              style={{ marginLeft: c.positiveCount > 0 ? 0 : "auto", fontSize: 11, fontWeight: 700, color: "var(--red, #dc2626)", whiteSpace: "nowrap" }}>
+              👎 {c.negativeCount}
+            </span>
+          )}
         </div>
       </div>
     </button>
@@ -438,7 +463,11 @@ function Transcript({ c, onPatch, onDeleted }) {
       .then((d) => {
         if (cancelled) return;
         const arr = asArray(d).filter((m) => m.role !== "system")
-          .map((m) => ({ id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at) }));
+          .map((m) => ({
+            id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at),
+            rating: m.rating || null, ratingComment: m.rating_comment || "",
+            modelUsed: m.model_used || null, modelTier: m.model_tier || null,
+          }));
         if (arr.length) setMessages(arr);
       })
       .catch(() => {});
@@ -591,10 +620,18 @@ function Transcript({ c, onPatch, onDeleted }) {
   );
 }
 
+const TIER_LABELS = {
+  nano: "Nano AI", standard: "Standard AI", advanced: "Advanced AI",
+  premium: "Premium AI", flagship: "Flagship AI",
+};
+
 function MessageRow({ m }) {
   const isUser = m.role === "user";
   const isAgent = m.role === "agent";
   const label = isAgent ? "You" : !isUser ? "Kylo AI" : null;
+  // AI turns only: show which model/tier produced the reply.
+  const showModel = !isUser && !isAgent && m.modelUsed;
+  const tierLabel = m.modelTier ? (TIER_LABELS[m.modelTier] || m.modelTier) : null;
 
   const bubble = isUser
     ? { background: "var(--accent)", color: "#fff" }
@@ -616,9 +653,36 @@ function MessageRow({ m }) {
         fontSize: 13.5, lineHeight: 1.55,
         whiteSpace: (isUser || isAgent) ? "pre-wrap" : "normal", ...bubble,
       }}>{(isUser || isAgent) ? m.text : <MarkdownText>{m.text}</MarkdownText>}</div>
-      <span style={{ fontSize: 10, color: "var(--ink-400)", marginTop: 4, marginRight: isUser ? 2 : 0, marginLeft: isUser ? 0 : 2 }}>
-        {m.time}
-      </span>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 4, marginRight: isUser ? 2 : 0, marginLeft: isUser ? 0 : 2 }}>
+        <span style={{ fontSize: 10, color: "var(--ink-400)" }}>{m.time}</span>
+        {m.rating === "up" && (
+          <span title="Visitor rated this helpful" style={{ fontSize: 11, fontWeight: 700, color: "var(--green, #16a34a)" }}>👍</span>
+        )}
+        {m.rating === "down" && (
+          <span title="Visitor rated this not helpful" style={{ fontSize: 11, fontWeight: 700, color: "var(--red, #dc2626)" }}>👎</span>
+        )}
+        {showModel && (
+          <span
+            title={`Model: ${m.modelUsed}${tierLabel ? ` · ${tierLabel}` : ""}`}
+            style={{
+              fontSize: 9.5, fontWeight: 600, color: "var(--ink-500)",
+              background: "var(--surface-sunk)", border: "1px solid var(--hairline)",
+              borderRadius: 5, padding: "1px 6px", display: "inline-flex", alignItems: "center", gap: 4,
+            }}
+          >
+            <Sparkles size={9} />
+            {m.modelUsed}{tierLabel ? ` · ${tierLabel}` : ""}
+          </span>
+        )}
+      </div>
+      {m.rating === "down" && m.ratingComment && (
+        <div style={{
+          marginTop: 4, marginLeft: 2, fontSize: 11.5, fontStyle: "italic", color: "var(--ink-500)",
+          background: "var(--surface-sunk)", border: "1px solid var(--hairline)", borderRadius: 8, padding: "5px 9px",
+        }}>
+          “{m.ratingComment}”
+        </div>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import {
   Check, AlertCircle, Loader2, X, ArrowUpRight, Download, FileText,
   ChevronRight, Rocket, TrendingUp, Sparkles, Building2, CreditCard,
-  Pencil, MessageSquare, Gift,
+  Pencil, MessageSquare, Gift, Info,
 } from "lucide-react";
 import {
   fetchPlans, fetchSubscription, createSubscription, verifyPayment,
@@ -26,6 +26,10 @@ const TIER_ORDER = ["Free", "Launch", "Growth", "Scale", "Enterprise"];
 // Always-free tier shown at the head of the upgrade grid. It's synthetic —
 // not a purchasable Plan row in billing — so its CTA is informational only
 // (no Razorpay checkout). Limits sit just below the Launch plan.
+// Free gets the `nano` quality tier only (architecture doc §3); paid plans
+// pull their tiers from the API (PlansListView) so they stay in sync.
+// KB cap is the character-based one — the page/document caps are legacy
+// (still in the payload, but the UI shows characters as the headline).
 const FREE_PLAN = {
   id: "free",
   display_name: "Free",
@@ -34,14 +38,43 @@ const FREE_PLAN = {
   requires_sales_call: false,
   is_trial: false,
   max_chatbots: 1,
-  max_conversations_per_month: 100,
-  max_pages_scraped: 5,
+  max_conversations_per_month: 50,
+  max_kb_characters: 50_000,
+  // Character-governed (matches backend): -1 = no separate page cap, the
+  // 50K-character limit (~25 pages) is the real bound. This is only a
+  // pre-API fallback; live values come from PlansListView / subscription API.
+  max_pages_scraped: -1,
   max_documents: 1,
+  quality_tiers: ["nano"],
+  quality_tier_labels: ["Nano AI"],
 };
 
 function formatLimit(val, suffix = "") {
   if (val === -1) return "Unlimited";
   return `${val.toLocaleString()}${suffix}`;
+}
+
+// Knowledge-base size — the new headline cap unit. Characters of ingested
+// content, displayed in a friendly form ("2M characters") with a parenthetical
+// page-count hint so non-technical customers can ground the number. ~2,000
+// characters ≈ one page of text is the rough mental model from the launch
+// pricing conversation.
+function formatKbSize(chars) {
+  if (chars == null) return null;
+  if (chars === -1) return { headline: "Unlimited knowledge base", hint: null };
+  if (chars >= 1_000_000) {
+    return {
+      headline: `${(chars / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 1 })}M characters`,
+      hint: `~${Math.round(chars / 2000).toLocaleString()} pages`,
+    };
+  }
+  if (chars >= 1_000) {
+    return {
+      headline: `${(chars / 1_000).toLocaleString(undefined, { maximumFractionDigits: 0 })}K characters`,
+      hint: `~${Math.round(chars / 2000).toLocaleString()} pages`,
+    };
+  }
+  return { headline: `${chars.toLocaleString()} characters`, hint: null };
 }
 
 function fmtINR(n) {
@@ -194,6 +227,24 @@ function CancelConfirmDialog({ plan, periodEnd, onConfirm, onClose, loading }) {
   );
 }
 
+// ─── Quality-tier access list ───────────────────────────────────────────────
+// One feature row per included tier (e.g. "Standard AI", "Advanced AI"). The
+// tier names are the customer-visible vocabulary defined in the architecture
+// doc §2 — names come from `quality_tier_labels` on the plan payload, derived
+// from AIModel.QUALITY_TIER_CHOICES server-side.
+function QualityTierBullets({ labels }) {
+  if (!Array.isArray(labels) || labels.length === 0) return null;
+  return labels.map((label) => (
+    <li
+      key={label}
+      className="flex items-center gap-1.5 text-[13px] text-[var(--ink-700)]"
+    >
+      <Check className="w-3.5 h-3.5 text-[var(--green)] shrink-0" />
+      <span>{label}</span>
+    </li>
+  ));
+}
+
 // ─── Plan card (used inside the Plans grid) ────────────────────────────────
 function PlanCard({
   plan, isCurrentPlan, isCancelScheduled, hasPaidAccess, currentPrice,
@@ -209,12 +260,22 @@ function PlanCard({
   const isUpgrade   = hasPaidAccess && !isCurrentPlan && planPrice >  curPrice;
   const isDowngrade = hasPaidAccess && !isCurrentPlan && planPrice <  curPrice && planPrice > 0;
 
+  // AI-tier access — the headline tier differentiator. The plan payload
+  // carries the customer-visible tier labels directly (architecture doc §3);
+  // one bullet per tier instead of the old "N AI models" headline.
+  const qualityTierLabels = Array.isArray(plan.quality_tier_labels)
+    ? plan.quality_tier_labels
+    : [];
+
+  // KB size — the new headline cap. Page/document numbers in the payload are
+  // legacy (kept for backward-compat) but no longer surfaced in the UI.
+  const kbSize = formatKbSize(plan.max_kb_characters);
+
   const features = [
     { label: `${formatLimit(plan.max_chatbots)} chatbot${plan.max_chatbots === 1 ? "" : "s"}` },
     { label: `${formatLimit(plan.max_conversations_per_month)} conversations / month` },
-    { label: `${formatLimit(plan.max_pages_scraped)} pages scraped` },
-    ...(plan.max_documents > 0 || plan.max_documents === -1
-      ? [{ label: `${formatLimit(plan.max_documents)} document${plan.max_documents !== 1 ? "s" : ""}` }]
+    ...(kbSize
+      ? [{ label: kbSize.headline + (kbSize.hint ? ` (${kbSize.hint})` : "") }]
       : []),
   ];
 
@@ -360,12 +421,16 @@ function PlanCard({
             <li className="flex items-start gap-2 text-[12.5px] text-[var(--ink-700)]"><Check className="w-3.5 h-3.5 mt-0.5 text-[var(--green)]" />Volume pricing</li>
           </>
         ) : (
-          features.map((f) => (
-            <li key={f.label} className="flex items-start gap-2 text-[12.5px] text-[var(--ink-700)]">
-              <Check className="w-3.5 h-3.5 mt-0.5 text-[var(--green)] shrink-0" />
-              {f.label}
-            </li>
-          ))
+          <>
+            {/* AI tier list first — the headline value prop. */}
+            <QualityTierBullets labels={qualityTierLabels} />
+            {features.map((f) => (
+              <li key={f.label} className="flex items-start gap-2 text-[12.5px] text-[var(--ink-700)]">
+                <Check className="w-3.5 h-3.5 mt-0.5 text-[var(--green)] shrink-0" />
+                {f.label}
+              </li>
+            ))}
+          </>
         )}
       </ul>
     </div>
@@ -745,6 +810,7 @@ function PlansAndBilling({
             </div>
             <ul className="hidden md:flex flex-wrap gap-x-6 gap-y-1 text-[12.5px] text-[var(--ink-700)] max-w-md">
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Unlimited bots & conversations</li>
+              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Standard, Advanced, Premium &amp; Flagship AI</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Custom SLA + dedicated support</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />On-prem / VPC deployment</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />SSO, audit logs, DPA</li>
@@ -951,7 +1017,7 @@ export default function SubscriptionSection({ user }) {
     setProcessingPlanId(plan.id);
     try {
       const checkoutConfig = await createSubscription(plan.id);
-      openRazorpayCheckout(
+      await openRazorpayCheckout(
         checkoutConfig,
         async (paymentResponse) => {
           try {
@@ -1052,7 +1118,7 @@ export default function SubscriptionSection({ user }) {
   const handleReactivate = useCallback(async () => {
     try {
       const checkoutConfig = await reactivateSubscription();
-      openRazorpayCheckout(
+      await openRazorpayCheckout(
         checkoutConfig,
         async (paymentResponse) => {
           try {
@@ -1112,21 +1178,42 @@ export default function SubscriptionSection({ user }) {
     (p) => !p.requires_sales_call && !p.is_trial && p.billing_period === billingPeriod
   );
   const enterprisePlan = plans.find((p) => p.requires_sales_call);
-  // Free tier always leads the grid (shown for both monthly/yearly toggles).
-  const visiblePlans = [FREE_PLAN, ...paidPlans, ...(enterprisePlan ? [enterprisePlan] : [])];
+
+  // Free tier always leads the grid. Its LIMITS come from the DB trial plan
+  // (the de-facto free tier) so the card never drifts from what's actually
+  // enforced — e.g. the KB character cap shown here is the same number the
+  // usage banner and the Knowledge gauge read. The hardcoded FREE_PLAN only
+  // supplies the labels/marketing copy and acts as a fallback if the API
+  // hasn't returned the trial plan yet.
+  const dbFreePlan = plans.find((p) => p.is_trial);
+  const freeCard = dbFreePlan
+    ? {
+        ...FREE_PLAN,
+        max_chatbots:                dbFreePlan.max_chatbots,
+        max_conversations_per_month: dbFreePlan.max_conversations_per_month,
+        max_kb_characters:           dbFreePlan.max_kb_characters,
+        max_pages_scraped:           dbFreePlan.max_pages_scraped,
+        max_documents:               dbFreePlan.max_documents,
+        quality_tiers:               dbFreePlan.quality_tiers ?? FREE_PLAN.quality_tiers,
+        quality_tier_labels:         dbFreePlan.quality_tier_labels ?? FREE_PLAN.quality_tier_labels,
+      }
+    : FREE_PLAN;
+  const visiblePlans = [freeCard, ...paidPlans, ...(enterprisePlan ? [enterprisePlan] : [])];
 
   const monthlyTotal = plans.filter((p) => p.billing_period === "monthly" && !p.requires_sales_call).reduce((s, p) => s + Number(p.price_inr), 0);
   const yearlyTotal  = plans.filter((p) => p.billing_period === "yearly"  && !p.requires_sales_call).reduce((s, p) => s + Number(p.price_inr), 0);
   const annualSavePct = monthlyTotal > 0 ? Math.round((1 - yearlyTotal / (monthlyTotal * 12)) * 100) : 20;
 
-  let usageUsed = 0, usageMax = 0;
-  if (isTrial) {
-    usageUsed = (sub?.trial_messages_remaining != null) ? (700 - sub.trial_messages_remaining) : 0;
-    usageMax  = 700;
-  } else if (currentPlan) {
-    usageUsed = sub?.usage?.messages_used ?? 0;
-    usageMax  = currentPlan.max_conversations_per_month;
-  }
+  // Conversation usage comes straight from the subscription API (DB-driven).
+  // For a trial the backend already surfaces the trial budget as
+  // limits.max_conversations_per_month and the count as usage.conversations_used
+  // — so there are NO hardcoded numbers here. (The old code hardcoded 700 and
+  // computed 700 − remaining, which rendered nonsense like "652 / 700" when the
+  // real budget was 50.)
+  let usageUsed = sub?.usage?.conversations_used ?? sub?.usage?.messages_used ?? 0;
+  let usageMax  = sub?.limits?.max_conversations_per_month
+               ?? currentPlan?.max_conversations_per_month
+               ?? 0;
   const usagePct = usageMax > 0 ? Math.min(100, Math.round((usageUsed / usageMax) * 100)) : 0;
 
   const onCancelClick = () => setShowCancelDialog(true);
