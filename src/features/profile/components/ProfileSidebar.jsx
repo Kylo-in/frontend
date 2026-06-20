@@ -21,14 +21,16 @@ export default function ProfileSidebar({ user, activeSection, onSectionChange, o
   // Plan pill — read from SubscriptionContext so it updates immediately after
   // checkout (the context refreshes on tab focus + post-payment poll). Falls
   // back to "Free Plan" only when context hasn't hydrated yet.
-  const { planName, hasPaidAccess, isTrial, isTrialExpired } = useSubscription();
+  const { planName, hasPaidAccess, isTrial, isTrialExpired, subscription } = useSubscription();
+  // Free is an active (non-paid) plan — active/paused both read as "Active".
+  const isActiveLike = subscription?.status === "active" || subscription?.status === "paused";
   let planLabel = planName || "Free plan";
   if (isTrial && !hasPaidAccess) planLabel = "Free trial";
   if (isTrialExpired)            planLabel = "Trial expired";
 
   const statusLabel = isTrialExpired
     ? "Expired"
-    : hasPaidAccess
+    : isActiveLike
       ? "Active"
       : isTrial
         ? "Trial"
@@ -36,7 +38,7 @@ export default function ProfileSidebar({ user, activeSection, onSectionChange, o
 
   const statusDot = isTrialExpired
     ? "bg-[var(--red)]"
-    : hasPaidAccess
+    : isActiveLike
       ? "bg-[var(--green)]"
       : "bg-[var(--accent)]";
 

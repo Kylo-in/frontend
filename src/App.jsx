@@ -16,6 +16,7 @@ import PublicRoute         from "./routes/PublicRoute";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { NavigationGuardProvider } from "./context/NavigationGuardContext";
 import ErrorBoundary       from "./components/errors/ErrorBoundary";
+import FeatureGate          from "./components/common/FeatureGate";
 
 // ── Lazy-loaded feature pages ─────────────────────────────────
 const Login           = lazy(() => import("./features/auth/login/LoginPage"));
@@ -157,8 +158,8 @@ export default function App() {
                     <Route path="profile"        element={<ErrorBoundary><Profile /></ErrorBoundary>} />
                     <Route path="team"           element={<ErrorBoundary><Team /></ErrorBoundary>} />
                     <Route path="chatbots"       element={<ErrorBoundary><Chatbots /></ErrorBoundary>} />
-                    <Route path="conversations"  element={<ErrorBoundary><Conversations /></ErrorBoundary>} />
-                    <Route path="analytics"      element={<ErrorBoundary><Analytics /></ErrorBoundary>} />
+                    <Route path="conversations"  element={<ErrorBoundary><FeatureGate feature="conversations" title="Conversations is a paid feature" blurb="See and handle every visitor chat across your bots in one inbox. Upgrade to unlock the conversation inbox." perks={["Unified inbox across all bots", "Live takeover & agent replies", "Ratings and filters"]}><Conversations /></FeatureGate></ErrorBoundary>} />
+                    <Route path="analytics"      element={<ErrorBoundary><FeatureGate feature="analytics" title="Analytics is a paid feature" blurb="Track volume, resolution rate and your top questions across every bot. Upgrade to unlock analytics." perks={["Volume & resolution trends", "Per-bot breakdown", "Top customer questions"]}><Analytics /></FeatureGate></ErrorBoundary>} />
                     {/* Global /sources is retired — knowledge is bot-scoped now.
                         Redirect to the bot list so the user can pick a bot. */}
                     <Route path="sources"        element={<Navigate to="/chatbots" replace />} />

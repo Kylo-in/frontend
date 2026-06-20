@@ -383,8 +383,6 @@ function OnboardStyles() {
       .onboard-shell {
         position: relative;
         width: 100%;
-        max-width: 1200px;
-        margin: 0 auto;
         padding: 32px 32px 56px;
         font-family: var(--font-sans);
         /* Fill the remaining column height and scroll, mirroring .page.
@@ -394,6 +392,18 @@ function OnboardStyles() {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
+        /* The scroll container is FULL WIDTH (so its scrollbar sits at the
+           window edge, not floating mid-screen at the old 1200px column edge).
+           Content is centred via the children rule below. */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      /* Centre the hero + grid at a comfortable max width inside the
+         full-width scroll area. */
+      .onboard-shell > * {
+        width: 100%;
+        max-width: 1200px;
       }
 
       /* ── Hero ─────────────────────────────────────────────── */

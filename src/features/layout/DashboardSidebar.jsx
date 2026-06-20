@@ -27,9 +27,14 @@ import {
 // and immediately when the page emits a `kylo:conversation-viewed` event.
 function useConversationCount() {
   const location = useLocation();
+  const { subscription } = useSubscription();
+  // Conversations is a paid feature — free users pull no conversation data at
+  // all (not even the unread count), so the badge simply stays hidden.
+  const hasConversations = !!subscription?.features?.conversations;
   const [count, setCount] = useState(null);
 
   useEffect(() => {
+    if (!hasConversations) { setCount(null); return; }
     let cancelled = false;
     const load = () => {
       fetchConversationCount()
@@ -52,7 +57,7 @@ function useConversationCount() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener(CONVERSATION_VIEWED_EVENT, onViewed);
     };
-  }, [location.pathname]);
+  }, [location.pathname, hasConversations]);
 
   return count;
 }
@@ -66,7 +71,13 @@ function UsageMeter({ collapsed }) {
     daysLeft,
     planName,
     subLoading,
+    usageResetDate,
+    creditsLow,
   } = useSubscription();
+
+  const resetLabel = usageResetDate
+    ? new Date(usageResetDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : null;
 
   if (collapsed) return null;
 
@@ -117,13 +128,21 @@ function UsageMeter({ collapsed }) {
       className={`rounded-[10px] border p-3 pb-2.5 mb-1 ${
         isExpiredOrHalted
           ? "bg-red-500/[0.07] border-red-500/25"
-          : "bg-[var(--surface-sunk)] border-[var(--hairline)]"
+          : creditsLow
+            ? "bg-amber-500/[0.08] border-amber-500/30"
+            : "bg-[var(--surface-sunk)] border-[var(--hairline)]"
       }`}
     >
+      {creditsLow && !isExpiredOrHalted && (
+        <div className="flex items-center gap-1.5 mb-2 text-[11px] font-bold text-amber-600">
+          <span aria-hidden>⚠️</span>
+          You're almost out of credits!
+        </div>
+      )}
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ink-800)]">
           <Rocket size={12} strokeWidth={2.4} />
-          <span>{planName || "Free Trial"}</span>
+          <span>{planName || "Free"}</span>
         </div>
         {isTrial && !isTrialExpired && daysLeft !== null && (
           <span
@@ -185,6 +204,12 @@ function UsageMeter({ collapsed }) {
             />
           </div>
         </>
+      )}
+
+      {!isTrial && resetLabel && (
+        <div className="text-[10.5px] text-[var(--ink-400)] mb-2">
+          Resets on {resetLabel}
+        </div>
       )}
 
       <button

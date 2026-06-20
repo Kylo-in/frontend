@@ -73,16 +73,16 @@ export default function FleetDashboard({
         </div>
 
         <StatCard
-          label="TOTAL MESSAGES"
-          value={fmtNum(totalChats || 124800)}
-          sub="+12.5% this week"
+          label="TOTAL CHATS"
+          value={fmtNum(totalChats)}
+          sub="Across all chatbots"
           subColor="#34d399"
           tokens={tokens}
         />
         <StatCard
           label="ACTIVE SESSIONS"
-          value={fmtNum(activeSessions || 1204)}
-          sub="● Real-time peak"
+          value={fmtNum(activeSessions)}
+          sub="Active in last 24h"
           subColor={tokens.primary[400]}
           tokens={tokens}
         />

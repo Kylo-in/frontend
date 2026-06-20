@@ -513,6 +513,9 @@ function CompactSummary({
   const botsPct  = botsMax > 0 ? Math.min(100, Math.round((botsUsed / botsMax) * 100)) : 0;
 
   const isPaid    = hasPaidAccess;
+  // Free is an active (non-paid) plan — treat active/paused as "Active" for the
+  // status badge so Free never reads "Trial".
+  const isActiveLike = sub?.status === "active" || sub?.status === "paused";
   const renewLabel = sub?.current_period_end
     ? `renews ${fmtDateShort(sub.current_period_end)}`
     : isTrial
@@ -533,7 +536,7 @@ function CompactSummary({
                 {currentPlanName || (isTrial ? "Free trial" : "No plan")}
               </span>
               <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                isPaid && !sub?.cancel_at_period_end
+                isActiveLike && !sub?.cancel_at_period_end
                   ? "bg-[var(--green-50)] text-[var(--green)] border-[var(--green)]/20"
                   : sub?.cancel_at_period_end
                     ? "bg-[var(--amber-50)] text-amber-600 border-amber-500/20"
@@ -542,7 +545,7 @@ function CompactSummary({
                       : "bg-[var(--accent-50)] text-[var(--accent)] border-[var(--accent-100)]"
               }`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${
-                  isPaid && !sub?.cancel_at_period_end
+                  isActiveLike && !sub?.cancel_at_period_end
                     ? "bg-[var(--green)]"
                     : sub?.cancel_at_period_end
                       ? "bg-amber-500"
@@ -550,7 +553,7 @@ function CompactSummary({
                         ? "bg-[var(--red)]"
                         : "bg-[var(--accent)]"
                 }`} />
-                {isPaid
+                {isActiveLike
                   ? (sub?.cancel_at_period_end ? "Cancelling" : "Active")
                   : sub?.is_trial_expired
                     ? "Expired"
@@ -690,10 +693,10 @@ function PlansAndBilling({
           </span>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[15px] font-bold text-[var(--ink-900)]">{currentPlanName || "Free trial"} plan</span>
+              <span className="text-[15px] font-bold text-[var(--ink-900)]">{currentPlanName || "Free"} plan</span>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--green-50)] text-[var(--green)] border border-[var(--green)]/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
-                {hasPaidAccess ? "Active" : "Trial"}
+                {(sub?.status === "active" || sub?.status === "paused") ? "Active" : "Trial"}
               </span>
             </div>
             <p className="text-[12.5px] text-[var(--ink-500)] mt-0.5">
@@ -1178,9 +1181,9 @@ export default function SubscriptionSection({ user }) {
   const currentPrice = currentPlan ? Number(currentPlan.price_inr) : 0;
 
   const paidPlans = plans.filter(
-    // Hide the trial pseudo-plan from the upgrade grid — it's not purchasable
-    // and showing a "Current plan" card on it just clutters the comparison.
-    (p) => !p.requires_sales_call && !p.is_trial && p.billing_period === billingPeriod
+    // Hide the trial pseudo-plan AND the standing Free plan from the upgrade
+    // grid — neither is purchasable; Free leads the grid as its own card below.
+    (p) => !p.requires_sales_call && !p.is_trial && !p.is_free && p.billing_period === billingPeriod
   );
   const enterprisePlan = plans.find((p) => p.requires_sales_call);
 
@@ -1190,7 +1193,7 @@ export default function SubscriptionSection({ user }) {
   // usage banner and the Knowledge gauge read. The hardcoded FREE_PLAN only
   // supplies the labels/marketing copy and acts as a fallback if the API
   // hasn't returned the trial plan yet.
-  const dbFreePlan = plans.find((p) => p.is_trial);
+  const dbFreePlan = plans.find((p) => p.is_free) || plans.find((p) => p.is_trial);
   const freeCard = dbFreePlan
     ? {
         ...FREE_PLAN,

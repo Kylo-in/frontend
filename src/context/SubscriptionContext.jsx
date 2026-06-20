@@ -241,6 +241,20 @@ export const SubscriptionProvider = ({ children }) => {
   const usageWarning = usageMetrics.find((m) => m.status === "warning");
   const usageBlocked = usageMetrics.find((m) => m.status === "blocked");
 
+  // ── Conversation credits: reset date + "almost out" warning ──────────────
+  // The backend ships `usage_reset_date` (next monthly reset, anchored to the
+  // user's join date). We warn when they're within 20% of the conversation
+  // limit (≥80% used) OR within 7 days of the reset.
+  const usageResetDate = subscription?.usage_reset_date ?? null;
+  const daysUntilReset = usageResetDate
+    ? Math.max(0, Math.ceil((new Date(usageResetDate) - new Date()) / 86_400_000))
+    : null;
+  const convMetric = usageMetrics.find((m) => m.key === "conversations");
+  const creditsLow =
+    !!convMetric &&
+    !convMetric.unlimited &&
+    (convMetric.pct >= 0.8 || (daysUntilReset !== null && daysUntilReset <= 7));
+
   const value = {
     subscription,
     subLoading,
@@ -259,6 +273,10 @@ export const SubscriptionProvider = ({ children }) => {
     usageWarning,        // first metric ≥80% but not yet at cap (or null)
     usageBlocked,        // first metric at/over cap (or null)
     getUsage: (key) => usageMetrics.find((m) => m.key === key) || null,
+    // Conversation credits
+    usageResetDate,      // ISO date string of the next monthly reset (or null)
+    daysUntilReset,      // whole days until that reset (or null)
+    creditsLow,          // true when ≥80% used OR ≤7 days from reset
   };
 
   return (

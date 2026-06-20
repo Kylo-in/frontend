@@ -107,12 +107,41 @@ const TAG_TONES = {
   green: { bg: "var(--green-50)",  color: "var(--green)"  },
 };
 
+// ── Sample data for the locked/preview state ─────────────────────────────────
+// Used ONLY when `preview` is true (the blurred paywall teaser for plans
+// without conversations). Renders the REAL inbox layout with dummy data and
+// makes NO API calls — no real visitor data is fetched.
+const SAMPLE_BOT = { id: "b1", name: "Support Assistant", bot_mode: "ai" };
+const SAMPLE_CONVERSATIONS = [
+  {
+    id: "c1", chatbot: "b1", is_active: true, needs_human: false, human_active: false,
+    visitor_metadata: { name: "Aarav Sharma", email: "aarav@example.com", returning: true, page: "/pricing" },
+    created_at: "2026-06-20T09:10:00Z", updated_at: "2026-06-20T09:24:00Z",
+    last_message_preview: "Perfect, I'll upgrade today. Thanks!", positive_count: 2, negative_count: 0,
+    messages: [
+      { id: "m1", role: "user", content: "Hi! Does the Growth plan include team seats?", created_at: "2026-06-20T09:10:00Z" },
+      { id: "m2", role: "assistant", content: "Yes — Growth includes team seats, and you can add more anytime from Settings → Team.", created_at: "2026-06-20T09:11:00Z", model_used: "gpt-4o", model_tier: "standard" },
+      { id: "m3", role: "user", content: "Great. Can teammates take over a live chat?", created_at: "2026-06-20T09:12:00Z" },
+      { id: "m4", role: "assistant", content: "Absolutely — any teammate can jump in and take over from the AI the moment a chat needs a human.", created_at: "2026-06-20T09:13:00Z", model_used: "gpt-4o", model_tier: "standard" },
+    ],
+  },
+  { id: "c2", chatbot: "b1", is_active: true, needs_human: true, human_active: false,
+    visitor_metadata: { name: "Priya Nair", email: "priya@example.com", page: "/billing" },
+    created_at: "2026-06-20T08:40:00Z", updated_at: "2026-06-20T08:58:00Z",
+    last_message_preview: "Can I get a refund for last month?", positive_count: 0, negative_count: 1, messages: [] },
+];
+
 // ── data hook ────────────────────────────────────────────────────────────────
 
-function useInbox(reloadKey) {
-  const [state, setState] = useState({ loading: true, error: null, conversations: [] });
+function useInbox(reloadKey, preview = false) {
+  const [state, setState] = useState(() =>
+    preview
+      ? { loading: false, error: null, conversations: SAMPLE_CONVERSATIONS.map((c) => toView(c, SAMPLE_BOT)) }
+      : { loading: true, error: null, conversations: [] }
+  );
 
   useEffect(() => {
+    if (preview) return;  // locked teaser → never fetch, no real data pulled
     let cancelled = false;
     setState((s) => ({ ...s, loading: true, error: null }));
     (async () => {
@@ -135,7 +164,7 @@ function useInbox(reloadKey) {
       }
     })();
     return () => { cancelled = true; };
-  }, [reloadKey]);
+  }, [reloadKey, preview]);
 
   return [state, setState];
 }
@@ -197,9 +226,9 @@ const TABS = [
 
 // ── main ─────────────────────────────────────────────────────────────────────
 
-export default function ConversationsInbox() {
+export default function ConversationsInbox({ preview = false }) {
   const [reloadKey, setReloadKey] = useState(0);
-  const [{ loading, error, conversations }, setState] = useInbox(reloadKey);
+  const [{ loading, error, conversations }, setState] = useInbox(reloadKey, preview);
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
@@ -241,11 +270,11 @@ export default function ConversationsInbox() {
   // was opened by a click or auto-selected on load — then tell the sidebar to
   // refresh its unread badge. Keyed on selectedId so it runs once per open.
   useEffect(() => {
-    if (!selectedId) return;
+    if (preview || !selectedId) return;   // teaser → no mark-viewed API call
     markConversationViewed(selectedId)
       .then(() => notifyConversationViewed())
       .catch(() => {});
-  }, [selectedId]);
+  }, [selectedId, preview]);
 
   // Patch a single conversation in place (after an action).
   const patchConv = useCallback((id, patch) => {
@@ -362,6 +391,7 @@ export default function ConversationsInbox() {
             c={selected}
             onPatch={patchConv}
             onDeleted={removeConv}
+            preview={preview}
           />
         ) : (
           <div style={{ flex: 1, display: "grid", placeItems: "center", color: "var(--ink-400)", fontSize: 13 }}>
@@ -446,7 +476,7 @@ function RowSkeleton() {
 
 // ── transcript ───────────────────────────────────────────────────────────────
 
-function Transcript({ c, onPatch, onDeleted }) {
+function Transcript({ c, onPatch, onDeleted, preview = false }) {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState(c.messages);
   const [busy, setBusy] = useState(false);
@@ -457,6 +487,7 @@ function Transcript({ c, onPatch, onDeleted }) {
   // Refresh the transcript from the server when the selected conversation
   // changes (the list payload may be slightly stale).
   useEffect(() => {
+    if (preview) { setMessages(c.messages); return; }  // teaser → no message fetch
     let cancelled = false;
     setMessages(c.messages);
     listConversationMessages(c.id)
@@ -473,7 +504,7 @@ function Transcript({ c, onPatch, onDeleted }) {
       .catch(() => {});
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.id]);
+  }, [c.id, preview]);
 
   const send = async () => {
     const text = draft.trim();

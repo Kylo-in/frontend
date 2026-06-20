@@ -525,7 +525,7 @@ function RemoveModal({ member, busy, onCancel, onConfirm }) {
 }
 
 // ── Empty state (only the owner so far) ──────────────────────────────────────
-function EmptyState({ onInvite, planName, seatLimit }) {
+function EmptyState({ onInvite, planName, seatLimit, noSeats, seatTip }) {
   const seatLine = seatLimit === -1 ? "unlimited seats" : `${seatLimit} seat${seatLimit === 1 ? "" : "s"}`;
   return (
     <>
@@ -543,9 +543,13 @@ function EmptyState({ onInvite, planName, seatLimit }) {
         <p style={{ position: "relative", fontSize: 13.5, color: "var(--ink-500)", maxWidth: 440, margin: "0 auto 20px", lineHeight: 1.55 }}>
           Invite teammates to help build chatbots and handle conversations. Give each person exactly the access they need — from full admin to view-only.
         </p>
-        <button type="button" onClick={onInvite} style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, color: "#fff", background: "var(--accent)", border: "none", borderRadius: 10, padding: "11px 20px", cursor: "pointer" }}>
-          <Plus size={16} /> Invite a teammate
-        </button>
+        <span style={{ position: "relative", display: "inline-flex" }}>
+          <Tooltip content={noSeats ? seatTip : null} align="left">
+            <button type="button" onClick={onInvite} disabled={noSeats} style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, color: "#fff", background: "var(--accent)", border: "none", borderRadius: 10, padding: "11px 20px", cursor: noSeats ? "not-allowed" : "pointer", opacity: noSeats ? 0.5 : 1 }}>
+              <Plus size={16} /> Invite a teammate
+            </button>
+          </Tooltip>
+        </span>
         <div style={{ position: "relative", fontSize: 12, color: "var(--ink-400)", marginTop: 14 }}>
           Your {planName || "current"} plan includes {seatLine}
         </div>
@@ -688,7 +692,7 @@ export default function TeamPage() {
       </div>
     );
   } else if (!hasTeam) {
-    body = <EmptyState onInvite={() => canManage && setInviteOpen(true)} planName={planName} seatLimit={seats.limit} />;
+    body = <EmptyState onInvite={() => canManage && !noSeats && setInviteOpen(true)} planName={planName} seatLimit={seats.limit} noSeats={noSeats} seatTip={seatTip} />;
   } else {
     body = (
       <>

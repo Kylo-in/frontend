@@ -371,6 +371,10 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
   // Team members without the 'create' permission don't see create actions.
   const canCreate = user?.team?.can_create !== false;
   const { getUsage, planName, subscription } = useSubscription();
+  // Paid-feature gates. Free users must pull NO analytics/conversation data —
+  // not even for the dashboard widgets — so every such fetch below is gated.
+  const hasAnalytics     = !!subscription?.features?.analytics;
+  const hasConversations = !!subscription?.features?.conversations;
 
   const [summary, setSummary] = useState(null);
   const [series, setSeries]   = useState([]);   // daily stats (14d)
@@ -383,10 +387,10 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetchAnalyticsSummary({ days: 30 }).catch(() => null),
-      fetchAnalyticsVolume({ days: 14 }).catch(() => []),
-      fetchConversationCount().catch(() => null),
-      fetchTopQuestions({ days: 30, limit: 5 }).catch(() => []),
+      hasAnalytics ? fetchAnalyticsSummary({ days: 30 }).catch(() => null) : Promise.resolve(null),
+      hasAnalytics ? fetchAnalyticsVolume({ days: 14 }).catch(() => []) : Promise.resolve([]),
+      hasConversations ? fetchConversationCount().catch(() => null) : Promise.resolve(null),
+      hasAnalytics ? fetchTopQuestions({ days: 30, limit: 5 }).catch(() => []) : Promise.resolve([]),
     ]).then(([s, v, c, q]) => {
       if (cancelled) return;
       setSummary(s);
@@ -395,12 +399,14 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
       setTopQuestions(Array.isArray(q) ? q : q?.results || []);
     });
     return () => { cancelled = true; };
-  }, []);
+    // Re-run when entitlements resolve so paid users still load once features arrive.
+  }, [hasAnalytics, hasConversations]);
 
   // Recent conversations across bots — powers Needs attention + Recent activity.
+  // Conversations is a paid feature, so free users fetch none of this.
   useEffect(() => {
     let cancelled = false;
-    if (!bots.length) { setRecent([]); return; }
+    if (!hasConversations || !bots.length) { setRecent([]); return; }
     Promise.all(
       bots.slice(0, 8).map((b) =>
         listConversationsForBot(b.id)
@@ -413,7 +419,7 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
       setRecent(rows);
     });
     return () => { cancelled = true; };
-  }, [bots]);
+  }, [bots, hasConversations]);
 
   // ── KPI maths (last 7 days vs the 7 before) ────────────────────────
   const last7 = series.slice(-7);

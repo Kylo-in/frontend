@@ -96,15 +96,46 @@ function trendPct(arr) {
   return Math.round(((avg(b) - av) / av) * 100);
 }
 
+// ── Sample data for the locked/preview state ─────────────────────────────────
+// Hardcoded dummy data used ONLY when `preview` is true (the blurred paywall
+// teaser for plans without analytics). Renders the real dashboard layout with
+// realistic numbers and makes NO API calls — no real account data is fetched.
+const SAMPLE_ANALYTICS = {
+  summary: {
+    total_conversations: 18, resolution_rate: 78, avg_response_time_s: 1.3,
+    escalated: 2, satisfaction_rate: 91,
+    rated_messages: 11, positive_ratings: 10, negative_ratings: 1,
+  },
+  volume: [
+    { date: "2026-06-16", total_conversations: 2, resolved: 1, escalated: 0, total_messages: 8,  avg_response_time_s: 1.5 },
+    { date: "2026-06-17", total_conversations: 3, resolved: 2, escalated: 1, total_messages: 12, avg_response_time_s: 1.4 },
+    { date: "2026-06-18", total_conversations: 3, resolved: 3, escalated: 0, total_messages: 11, avg_response_time_s: 1.3 },
+    { date: "2026-06-19", total_conversations: 4, resolved: 3, escalated: 0, total_messages: 15, avg_response_time_s: 1.2 },
+    { date: "2026-06-20", total_conversations: 6, resolved: 5, escalated: 1, total_messages: 22, avg_response_time_s: 1.2 },
+  ],
+  bots: [
+    { chatbot_id: "s1", chatbot_name: "Support Assistant", total: 12, resolved: 10, total_messages: 46 },
+    { chatbot_id: "s2", chatbot_name: "Sales Concierge",   total: 6,  resolved: 4,  total_messages: 22 },
+  ],
+  questions: [
+    { question: "What are your pricing plans?", count: 4 },
+    { question: "How do I get started?", count: 3 },
+    { question: "Do you offer a free trial?", count: 2 },
+  ],
+};
+
 // ── Data hook ────────────────────────────────────────────────────────────────
 
-function useAnalytics(range, reloadKey) {
+function useAnalytics(range, reloadKey, preview = false) {
   const days = RANGE_DAYS[range] ?? 30;
-  const [state, setState] = useState({
-    loading: true, error: null, summary: null, volume: [], bots: [], questions: [],
-  });
+  const [state, setState] = useState(() =>
+    preview
+      ? { loading: false, error: null, ...SAMPLE_ANALYTICS }
+      : { loading: true, error: null, summary: null, volume: [], bots: [], questions: [] }
+  );
 
   useEffect(() => {
+    if (preview) return;  // locked teaser → never fetch, no real data pulled
     let cancelled = false;
     setState((s) => ({ ...s, loading: true, error: null }));
     Promise.all([
@@ -128,14 +159,14 @@ function useAnalytics(range, reloadKey) {
         setState((s) => ({ ...s, loading: false, error: err }));
       });
     return () => { cancelled = true; };
-  }, [days, reloadKey]);
+  }, [days, reloadKey, preview]);
 
   return state;
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 
-export default function AnalyticsDashboard() {
+export default function AnalyticsDashboard({ preview = false }) {
   const [range, setRange] = useState("7d");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -143,7 +174,7 @@ export default function AnalyticsDashboard() {
   const isEmptyPreview = typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("empty");
 
-  const { loading, error, summary, volume, bots, questions } = useAnalytics(range, reloadKey);
+  const { loading, error, summary, volume, bots, questions } = useAnalytics(range, reloadKey, preview);
 
   const series = useMemo(() => aggregateByDate(volume), [volume]);
 
