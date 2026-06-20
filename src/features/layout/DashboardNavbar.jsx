@@ -14,11 +14,30 @@ import {
   Mail,
   Sun,
   Moon,
+  Check,
+  Plus,
+  Loader2,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigationGuard } from "../../context/NavigationGuardContext";
 import useTheme from "../../hooks/useTheme";
 import { IconSearch, IconBell, IconHelp } from "../../components/ui/KyloIcons";
+import { getWorkspaces, switchWorkspace } from "@/services/teamService";
+import { toast } from "@/lib/toast";
+
+// ── Workspace switcher helpers ──────────────────────────────────────────────
+const WS_PALETTE = ["#6366F1", "#3B82F6", "#22C55E", "#8B5CF6", "#EC4899", "#F59E0B", "#14B8A6", "#EF4444"];
+const wsColor = (key = "") => {
+  let h = 0;
+  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return WS_PALETTE[h % WS_PALETTE.length];
+};
+const wsInitials = (name = "") => {
+  const parts = (name || "?").trim().split(/\s+/);
+  return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
+};
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const WS_ALERT_KEY = "kylo:ws-alert";
 
 // ── Breadcrumb title from current path ──────────────────────────────────────
 function useBreadcrumb() {
@@ -50,6 +69,8 @@ const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || "support@kylo.app";
 export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [workspaces, setWorkspaces] = useState([]);
+  const [switchingId, setSwitchingId] = useState(null);
   const dropdownRef = useRef(null);
   const helpRef = useRef(null);
   const navigate = useNavigate();
@@ -58,6 +79,44 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
   const { pathname } = useLocation();
   const { isDark, toggle: toggleTheme } = useTheme();
   useBreadcrumb();
+
+  // Load the workspaces the user can switch into.
+  useEffect(() => {
+    getWorkspaces()
+      .then((d) => setWorkspaces(d.workspaces || []))
+      .catch(() => setWorkspaces([]));
+  }, []);
+
+  // After a switch we reload the app (so all workspace-scoped data refetches);
+  // the confirmation alert is stashed and fired here on the fresh page.
+  useEffect(() => {
+    const raw = sessionStorage.getItem(WS_ALERT_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(WS_ALERT_KEY);
+    try {
+      const a = JSON.parse(raw);
+      toast.card({ title: a.title, subtitle: a.subtitle, avatar: { initials: a.initials, color: a.color } });
+    } catch { /* noop */ }
+  }, []);
+
+  const handleSwitchWorkspace = async (ws) => {
+    if (ws.is_active) { setDropdownOpen(false); return; }
+    setSwitchingId(ws.id);
+    try {
+      const res = await switchWorkspace(ws.id);
+      sessionStorage.setItem(WS_ALERT_KEY, JSON.stringify({
+        title: `You're now in ${res?.active?.name || ws.name}`,
+        subtitle: [cap(ws.role), res?.active?.plan || ws.plan].filter(Boolean).join(" · "),
+        initials: wsInitials(ws.name),
+        color: wsColor(ws.slug || ws.name),
+      }));
+      // Hard reload so every page re-scopes to the new active workspace.
+      window.location.assign("/chatbots");
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Couldn't switch workspace.");
+      setSwitchingId(null);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -270,6 +329,54 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
                     {userEmail}
                   </p>
                 </div>
+
+                {/* Workspaces switcher — only shown when the user can reach
+                    more than one workspace (Story 4.3 keeps it out of the way
+                    for solo users). */}
+                {workspaces.length > 1 && (
+                  <div className="px-2 py-2 border-b border-[var(--hairline)]">
+                    <p className="px-2 pb-1 text-[10.5px] font-bold uppercase tracking-wide text-[var(--ink-400)]">
+                      Workspaces
+                    </p>
+                    {workspaces.map((ws) => (
+                      <button
+                        key={ws.id}
+                        onClick={() => handleSwitchWorkspace(ws)}
+                        disabled={switchingId !== null}
+                        className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-[var(--surface-sunk)] transition text-left"
+                      >
+                        <span
+                          className="w-7 h-7 rounded-md flex items-center justify-center text-white text-[11px] font-bold uppercase shrink-0"
+                          style={{ background: wsColor(ws.slug || ws.name) }}
+                        >
+                          {wsInitials(ws.name)}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-body-small font-medium text-[var(--ink-800)] truncate">
+                            {ws.name}
+                          </span>
+                          <span className="block text-[11px] text-[var(--ink-500)] truncate">
+                            {[cap(ws.role), ws.plan].filter(Boolean).join(" · ")}
+                          </span>
+                        </span>
+                        {ws.is_active ? (
+                          <Check className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                        ) : switchingId === ws.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-[var(--ink-400)] shrink-0" />
+                        ) : null}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => { setDropdownOpen(false); toast.info("Creating additional workspaces is coming soon."); }}
+                      className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-[var(--surface-sunk)] transition text-[var(--ink-600)]"
+                    >
+                      <span className="w-7 h-7 rounded-md border border-dashed border-[var(--hairline-2,#CBD5E1)] flex items-center justify-center shrink-0">
+                        <Plus className="w-4 h-4" />
+                      </span>
+                      <span className="text-body-small">Create workspace</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Nav items */}
                 <div className="py-1">

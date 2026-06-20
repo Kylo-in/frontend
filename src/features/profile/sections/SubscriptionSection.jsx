@@ -277,6 +277,11 @@ function PlanCard({
     ...(kbSize
       ? [{ label: kbSize.headline + (kbSize.hint ? ` (${kbSize.hint})` : "") }]
       : []),
+    // Non-limit capability entitlements (server-gated via require_feature).
+    ...(plan.white_label      ? [{ label: "White-label widget" }] : []),
+    ...(plan.team_management  ? [{ label: "Team management" }]    : []),
+    ...(plan.api_access       ? [{ label: "API access" }]         : []),
+    ...(plan.priority_support ? [{ label: "Priority support" }]   : []),
   ];
 
   const idx = TIER_ORDER.indexOf(plan.display_name);

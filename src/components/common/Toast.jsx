@@ -73,7 +73,8 @@ const icons = {
 // ------------------------------------------------------------------
 // Component
 // ------------------------------------------------------------------
-const Toast = ({ message, type = 'success', onClose, duration = 3000 }) => {
+const Toast = ({ message, type = 'success', onClose, duration = 3000,
+                 title, subtitle, avatar }) => {
   useEffect(() => {
     if (!duration || duration <= 0) return;
     const timer = setTimeout(onClose, duration);
@@ -82,6 +83,58 @@ const Toast = ({ message, type = 'success', onClose, duration = 3000 }) => {
 
   const accent = typeAccent[type] || typeAccent.info;
   const tint   = typeTint[type]   || typeTint.info;
+
+  // ── Rich "card" variant ──
+  // Avatar (initials chip) + title + subtitle. Used for workspace-switch
+  // confirmations ("You're now in {workspace}" · "{role} · {plan}") and any
+  // other event that benefits from an entity avatar over a plain line.
+  if (title) {
+    return (
+      <div
+        className="fixed top-4 right-4 z-[100000] animate-slide-in-right"
+        role="alert"
+        aria-live="polite"
+      >
+        <div
+          className="rounded-xl p-3.5 flex items-center gap-3 max-w-sm w-full"
+          style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--hairline)',
+            boxShadow: 'var(--shadow-lg)',
+          }}
+        >
+          {avatar && (
+            <span
+              className="flex-shrink-0 flex items-center justify-center w-9 h-9 rounded-lg text-white font-bold uppercase"
+              style={{ background: avatar.color || 'var(--accent)', fontSize: 13 }}
+            >
+              {avatar.initials}
+            </span>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-body-small font-semibold truncate" style={{ color: 'var(--ink-900)' }}>
+              {title}
+            </p>
+            {subtitle && (
+              <p className="text-[12px] truncate" style={{ color: 'var(--ink-500)' }}>
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Dismiss notification"
+            className={`flex-shrink-0 ${utils.transition} hover:opacity-100 opacity-70`}
+            style={{ color: 'var(--ink-400)' }}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     // Positioning wrapper — animation targets this element.

@@ -25,16 +25,23 @@ import {
 import GoogleAuthButton from "@/features/auth/GoogleAuthButton";
 import kyloAPI from "@/services/apiClient";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login } = useAuth();
   const { isDark } = useOutletContext() || { isDark: false };
 
+  // Carried through from a team-invite accept link (Epic 3.1): the token lets
+  // the backend turn the invite into a membership at signup, and the email is
+  // pre-filled (and locked) so the new account matches the invite.
+  const inviteToken = searchParams.get("invite") || "";
+  const inviteEmail = searchParams.get("email") || "";
+
   const [formData, setFormData] = useState({
     full_name: "",
-    email: "",
+    email: inviteEmail,
     password: "",
   });
   const [errors, setErrors] = useState({});
@@ -81,7 +88,8 @@ export default function Signup() {
     setErrors({});
 
     try {
-      const res = await kyloAPI.post("/auth/signup/", formData);
+      const payload = inviteToken ? { ...formData, invite_token: inviteToken } : formData;
+      const res = await kyloAPI.post("/auth/signup/", payload);
       if (res.status === 201 || res.status === 200) {
         setSignupMethod("email");
         setSuccess(true);

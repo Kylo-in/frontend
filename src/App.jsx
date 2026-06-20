@@ -29,6 +29,7 @@ const Conversations = lazy(() => import("./features/conversations/ConversationsP
 const Analytics     = lazy(() => import("./features/analytics/AnalyticsPage"));
 const Team          = lazy(() => import("./features/team/TeamPage"));
 const Sources       = lazy(() => import("./features/sources/SourcesPage"));
+const AcceptInvite  = lazy(() => import("./features/invite/AcceptInvitePage"));
 // ── Lazy-loaded chatbot wizard steps ──────────────────────────
 const Step1Identity    = lazy(() => import("./features/chatbots/create/step1/Step1Identity"));
 const Step2Website     = lazy(() => import("./features/chatbots/create/step2/Step2Website"));
@@ -120,6 +121,12 @@ export default function App() {
           <Suspense fallback={<FullScreenLoader />}>
             <ErrorBoundary>
               <Routes>
+
+                {/* ── Invite accept (Epic 3) ──
+                    Standalone, OUTSIDE the public/protected guards so the
+                    tokenised link works whether the visitor is signed in
+                    (accept inline) or not (route to login/signup). */}
+                <Route path="/invite" element={<AcceptInvite />} />
 
                 {/* ── Public ── */}
                 <Route element={<PublicRoute />}>

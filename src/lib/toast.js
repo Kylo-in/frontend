@@ -31,7 +31,7 @@ function ensureHost() {
   return host;
 }
 
-function show(message, type, duration = 3000) {
+function show(props) {
   const host       = ensureHost();
   const slot       = document.createElement("div");
   host.appendChild(slot);
@@ -43,15 +43,17 @@ function show(message, type, duration = 3000) {
   };
 
   root.render(
-    h(Toast, { message, type, duration, onClose: dismiss })
+    h(Toast, { duration: 3000, ...props, onClose: dismiss })
   );
 }
 
 export const toast = {
-  success: (msg, opts = {}) => show(msg, "success", opts.duration),
-  error:   (msg, opts = {}) => show(msg, "error",   opts.duration),
-  info:    (msg, opts = {}) => show(msg, "info",    opts.duration),
-  warning: (msg, opts = {}) => show(msg, "warning", opts.duration),
+  success: (msg, opts = {}) => show({ message: msg, type: "success", duration: opts.duration }),
+  error:   (msg, opts = {}) => show({ message: msg, type: "error",   duration: opts.duration }),
+  info:    (msg, opts = {}) => show({ message: msg, type: "info",    duration: opts.duration }),
+  warning: (msg, opts = {}) => show({ message: msg, type: "warning", duration: opts.duration }),
+  // Rich card alert: { title, subtitle, avatar: { initials, color }, duration }
+  card:    (opts = {}) => show({ type: "info", duration: 3500, ...opts }),
 };
 
 export default toast;
