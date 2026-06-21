@@ -10,6 +10,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams } from "react-router-dom";
+import { API_BASE_URL } from "@/config/api";
 import {
   Globe, MessageCircle, Instagram, Copy, Check, RotateCcw, Info,
 } from "lucide-react";
@@ -412,7 +413,7 @@ export default function Step4EmbedWidget() {
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState(null);
 
-  const apiBase     = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1").replace(/\/$/, "");
+  const apiBase     = API_BASE_URL;
   const widgetJsUrl = `${apiBase}/chatbots/widget/v1/widget.js`;
 
   const fetchData = useCallback(async () => {

@@ -11,6 +11,7 @@
 import axios from "axios";
 import { jwtDecode } from "jwt-decode";
 import { getAccessToken, setAccessToken, clearAccessToken } from "./authToken";
+import { API_BASE_URL } from "@/config/api";
 
 const REFRESH_PATH = "/auth/token/refresh/";
 
@@ -27,26 +28,11 @@ function isAccessExpired(token) {
   }
 }
 
-// ─── Base URL ─────────────────────────────────────────────────
-// The refresh token is an httpOnly SameSite=Lax cookie. SameSite is keyed to
-// the registrable domain, so the API MUST be on the same host as the page or
-// the browser won't send (or even store) the cookie — e.g. a `localhost` page
-// calling a `127.0.0.1` API is cross-site and the cookie is dropped, logging
-// the user out on every reload. When VITE_API_URL isn't set, derive the API
-// host from the current page host so dev stays same-site whether you open the
-// app on localhost or 127.0.0.1.
-function resolveBaseURL() {
-  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
-  if (typeof window !== "undefined" && window.location) {
-    const { protocol, hostname } = window.location;
-    return `${protocol}//${hostname}:8000/api/v1`;
-  }
-  return "http://localhost:8000/api/v1";
-}
-
 // ─── Instance ─────────────────────────────────────────────────
+// Base URL is the single env-driven source of truth — see src/config/api.js
+// (set VITE_API_URL for production; dev derives a same-site URL).
 const kyloAPI = axios.create({
-  baseURL: resolveBaseURL(),
+  baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
   withCredentials: true,   // send/receive the httpOnly refresh cookie
 });

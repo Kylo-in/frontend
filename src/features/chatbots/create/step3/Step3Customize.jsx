@@ -25,6 +25,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from "@/config/api";
 import {
   BookOpen, ArrowRight, Eye, Save,
   MessageSquare, MessageCircle, Sparkles, Bot,
@@ -234,7 +235,7 @@ const Step3Customize = () => {
   const [currentAvatarId,  setCurrentAvatarId]  = useState(null);
   const [initialAvatarId,  setInitialAvatarId]  = useState(null);
 
-  const apiBase      = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
+  const apiBase      = API_BASE_URL;
   const cleanBase    = apiBase.replace(/\/$/, "");
   const widgetJsUrl  = `${cleanBase}/chatbots/widget/v1/widget.js`;
 

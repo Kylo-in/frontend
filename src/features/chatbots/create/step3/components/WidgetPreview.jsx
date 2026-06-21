@@ -24,7 +24,8 @@ import { useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { fetchPreviewToken } from '../../../../../services/chatbotService';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '');
+import { API_BASE_URL } from "@/config/api";
+const API_BASE = API_BASE_URL;
 // Public widget routes live at the backend ROOT, not under /api/v1.
 const ORIGIN = API_BASE.replace(/\/api\/v\d+\/?$/, '');
 
