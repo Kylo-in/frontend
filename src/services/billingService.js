@@ -54,6 +54,16 @@ export const reactivateSubscription = async (planId = null) => {
   return response.data;
 };
 
+// Undo a pending cancellation while still active. Razorpay can't reverse a
+// cycle-end cancellation, so the backend creates a replacement mandate starting
+// at the current period end and returns the same checkout-config shape as
+// reactivate — openRazorpayCheckout drives it. If the user closes checkout, they
+// simply lapse to Free at period end (the original cancellation outcome).
+export const uncancelSubscription = async () => {
+  const response = await kyloAPI.post("/billing/uncancel/");
+  return response.data;
+};
+
 // ── Mid-cycle upgrade (proration) ─────────────────────────────
 // Non-binding preview. Frontend calls this when the user picks a target plan
 // so we can show "you'll be charged ₹X today" before opening the Razorpay
@@ -163,12 +173,17 @@ export const fetchInvoices = async () => {
   return response.data;
 };
 
-// Returns a fresh public URL for the invoice PDF. The backend will
-// synchronously re-render the PDF if it's missing (rare cache-miss path),
-// then return the URL. Frontend opens the URL in a new tab for download.
-export const fetchInvoicePdfUrl = async (invoiceId) => {
-  const response = await kyloAPI.get(`/billing/invoices/${invoiceId}/pdf/`);
-  return response.data;
+// Downloads the invoice PDF as a Blob THROUGH the authenticated API client so
+// the Bearer token is attached (the endpoint is auth-protected). We can't just
+// window.open() the URL: local-storage PDFs are served at a relative /media
+// path that resolves against the frontend origin and lands on the SPA. The
+// backend streams the bytes (status 200) or replies 202 while it's still
+// rendering. Caller turns the blob into a download.
+export const downloadInvoicePdf = async (invoiceId) => {
+  const response = await kyloAPI.get(`/billing/invoices/${invoiceId}/pdf/`, {
+    responseType: "blob",
+  });
+  return { blob: response.data, status: response.status };
 };
 
 // ── Razorpay checkout modal ──────────────────────────────────

@@ -12,8 +12,8 @@ import {
 import {
   fetchPlans, fetchSubscription, createSubscription, verifyPayment,
   cancelSubscription, openRazorpayCheckout, fetchUpgradeQuote, createUpgrade,
-  verifyUpgrade, openRazorpayUpgradeCheckout, fetchInvoices, fetchInvoicePdfUrl,
-  scheduleDowngrade, reactivateSubscription,
+  verifyUpgrade, openRazorpayUpgradeCheckout, fetchInvoices, downloadInvoicePdf,
+  scheduleDowngrade, reactivateSubscription, uncancelSubscription,
 } from "@/services/billingService";
 import { toast } from "@/lib/toast";
 import ErrorMessage from "@/components/common/ErrorMessage";
@@ -504,7 +504,7 @@ function BillingHistoryTable({ invoices, busyId, onDownload }) {
 // ─── Compact summary view ──────────────────────────────────────────────────
 function CompactSummary({
   sub, currentPlan, currentPlanName, usageUsed, usageMax, usagePct,
-  hasPaidAccess, isTrial, daysLeft, onExpand, onCancel,
+  hasPaidAccess, isTrial, daysLeft, onExpand, onCancel, onResume,
 }) {
   // Cap the conversation bar at the plan limit; active-bots bar is fixed
   // because the "limit" is the plan's max_chatbots.
@@ -662,6 +662,20 @@ function CompactSummary({
           </button>
         </div>
       )}
+
+      {hasPaidAccess && sub?.cancel_at_period_end && (
+        <div className="pt-2 flex items-center gap-2 flex-wrap">
+          <span className="text-[12px] text-[var(--ink-500)]">
+            Cancels {sub?.current_period_end ? `on ${fmtDateShort(sub.current_period_end)}` : "at period end"}.
+          </span>
+          <button
+            onClick={onResume}
+            className="text-[12px] font-semibold text-[var(--accent)] hover:underline transition"
+          >
+            Keep my plan
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -671,7 +685,7 @@ function PlansAndBilling({
   sub, plans, currentPlan, currentPlanName, currentPrice, hasPaidAccess,
   billingPeriod, setBillingPeriod, annualSavePct,
   visiblePlans, processingPlanId, upgradeTarget, upgradeLoading, upgradeQuote,
-  onSelectPlan, onUpgrade, onDowngrade, onCancel, onBack, usageUsed, usageMax,
+  onSelectPlan, onUpgrade, onDowngrade, onCancel, onResume, onBack, usageUsed, usageMax,
   invoices, invoicesLoading, invoiceBusyId, onDownloadInvoice,
   user,
 }) {
@@ -711,6 +725,14 @@ function PlansAndBilling({
                 className="text-[12.5px] text-[var(--red)] hover:underline font-semibold"
               >
                 Cancel subscription
+              </button>
+            )}
+            {hasPaidAccess && sub?.cancel_at_period_end && (
+              <button
+                onClick={onResume}
+                className="text-[12.5px] text-[var(--accent)] hover:underline font-semibold"
+              >
+                Keep my plan
               </button>
             )}
             {hasPaidAccess && !isAnnual && (
@@ -1011,11 +1033,22 @@ export default function SubscriptionSection({ user }) {
   const handleDownloadInvoice = async (invoice) => {
     setInvoiceBusyId(invoice.id);
     try {
-      const { pdf_url } = await fetchInvoicePdfUrl(invoice.id);
-      if (pdf_url) window.open(pdf_url, "_blank", "noopener,noreferrer");
-      else toast.error("Invoice PDF is still rendering. Try again in a moment.");
+      const { blob, status } = await downloadInvoicePdf(invoice.id);
+      if (status === 202) {
+        toast.error("Invoice PDF is still rendering. Try again in a moment.");
+        return;
+      }
+      const filename = `${invoice.invoice_number.replaceAll("/", "_")}.pdf`;
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
     } catch {
-      toast.error("Couldn't open the invoice. Try again.");
+      toast.error("Couldn't download the invoice. Try again.");
     } finally {
       setInvoiceBusyId(null);
     }
@@ -1159,6 +1192,31 @@ export default function SubscriptionSection({ user }) {
     }
   };
 
+  // Undo a pending cancellation. The backend returns a fresh checkout config
+  // (Razorpay can't reverse a cycle-end cancel), so we drive it through the same
+  // checkout helper as reactivate.
+  const handleResume = useCallback(async () => {
+    try {
+      const checkoutConfig = await uncancelSubscription();
+      await openRazorpayCheckout(
+        checkoutConfig,
+        async (paymentResponse) => {
+          try {
+            await verifyPayment(paymentResponse);
+            showToast("Your plan will continue — cancellation reversed.");
+            await Promise.all([loadData(), refreshSubscription()]);
+            pollSubscriptionUntilPaid();
+          } catch {
+            showToast("Confirmation received but verification failed. Contact support.", "error");
+          }
+        },
+        () => showToast("Checkout closed — your plan is still set to cancel.", "info"),
+      );
+    } catch (e) {
+      showToast(e?.response?.data?.detail || "Couldn't resume. Try again.", "error");
+    }
+  }, [loadData, refreshSubscription, pollSubscriptionUntilPaid]);
+
   if (loadingData) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -1259,6 +1317,7 @@ export default function SubscriptionSection({ user }) {
           daysLeft={daysLeft}
           onExpand={() => setView("plans")}
           onCancel={onCancelClick}
+          onResume={handleResume}
         />
       ) : (
         <PlansAndBilling
@@ -1281,6 +1340,7 @@ export default function SubscriptionSection({ user }) {
           onUpgrade={handleStartUpgrade}
           onDowngrade={handleDowngrade}
           onCancel={onCancelClick}
+          onResume={handleResume}
           onBack={() => setView("summary")}
           usageUsed={usageUsed}
           usageMax={usageMax}
