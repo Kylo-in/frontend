@@ -9,30 +9,27 @@
 //
 // Real fields only. The backend does not model intent, geo-location, linked
 // CRM records, AI summaries or channel (web vs WhatsApp), so those mock panels
-// are gone — we surface visitor_metadata, handoff_reason and live state
-// instead. Agent replies / take-over / hand-back only work on bots whose
-// bot_mode is "ai_with_live_chat" (backend returns 403 otherwise), so the
-// composer is gated accordingly.
+// are gone — we surface visitor_metadata, handoff_reason and rating state
+// instead. The inbox is read-only: it renders the conversation list and each
+// transcript; there is no human takeover / agent-reply path (agents are
+// AI-only).
 //
 // Theme-aware via the app's CSS custom properties (var(--bg), var(--ink-900)…).
 
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
-  Search, Globe, Sparkles, UserPlus, RotateCcw, Trash2,
-  Phone, Mail, User as UserIcon, Bot, Clock, Send, CornerUpRight,
+  Search, Globe, Sparkles, Trash2,
+  Mail, User as UserIcon, Bot, Clock, CornerUpRight,
   MessageSquare, Plus, Code2, RefreshCw, AlertTriangle, Link2,
 } from "lucide-react";
 import { fetchChatbots } from "../../services/chatbotService";
 import MarkdownText from "../../components/ui/MarkdownText";
 import {
   listConversationsForBot, listConversationMessages,
-  sendAgentReply, takeOverConversation, handBackConversation,
   deleteConversation, markConversationViewed, notifyConversationViewed,
 } from "../../services/conversationsService";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
-const LIVE_CHAT_MODE = "ai_with_live_chat";
 
 const asArray = (d) => (Array.isArray(d) ? d : (d?.results || []));
 
@@ -74,8 +71,7 @@ function toView(conv, bot) {
   return {
     id: conv.id,
     botId: bot?.id || conv.chatbot,
-    botName: bot?.name || bot?.display_name || "Chatbot",
-    botMode: bot?.bot_mode || null,
+    botName: bot?.name || bot?.display_name || "Agent",
     name,
     bucket, tag, tagTone,
     isActive: conv.is_active,
@@ -111,7 +107,7 @@ const TAG_TONES = {
 // Used ONLY when `preview` is true (the blurred paywall teaser for plans
 // without conversations). Renders the REAL inbox layout with dummy data and
 // makes NO API calls — no real visitor data is fetched.
-const SAMPLE_BOT = { id: "b1", name: "Support Assistant", bot_mode: "ai" };
+const SAMPLE_BOT = { id: "b1", name: "Support Assistant" };
 const SAMPLE_CONVERSATIONS = [
   {
     id: "c1", chatbot: "b1", is_active: true, needs_human: false, human_active: false,
@@ -202,19 +198,6 @@ function ChannelBadge({ size = 16 }) {
   );
 }
 
-function Pill({ children, bg, color, dot }) {
-  return (
-    <span style={{
-      display: "inline-flex", alignItems: "center", gap: 5,
-      padding: "3px 9px", borderRadius: 100,
-      fontSize: 11, fontWeight: 600, background: bg, color, whiteSpace: "nowrap",
-    }}>
-      {dot && <span style={{ width: 5, height: 5, borderRadius: "50%", background: color }} />}
-      {children}
-    </span>
-  );
-}
-
 const TABS = [
   { key: "all",      label: "All" },
   { key: "needs",    label: "Needs you" },
@@ -231,7 +214,13 @@ export default function ConversationsInbox({ preview = false }) {
   const [{ loading, error, conversations }, setState] = useInbox(reloadKey, preview);
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState(null);
+  // Preselect a conversation when deep-linked (e.g. the Leads page's
+  // "View conversation" → /conversations?c=<id>). The valid-selection effect
+  // below keeps it selected once the list loads (or falls back if it's gone).
+  const [selectedId, setSelectedId] = useState(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("c") || null;
+  });
 
   const isEmptyPreview = typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("empty");
@@ -275,14 +264,6 @@ export default function ConversationsInbox({ preview = false }) {
       .then(() => notifyConversationViewed())
       .catch(() => {});
   }, [selectedId, preview]);
-
-  // Patch a single conversation in place (after an action).
-  const patchConv = useCallback((id, patch) => {
-    setState((s) => ({
-      ...s,
-      conversations: s.conversations.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-    }));
-  }, [setState]);
 
   const handleSelect = useCallback((id) => {
     setSelectedId(id);
@@ -389,7 +370,6 @@ export default function ConversationsInbox({ preview = false }) {
           <Transcript
             key={selected.id}
             c={selected}
-            onPatch={patchConv}
             onDeleted={removeConv}
             preview={preview}
           />
@@ -476,16 +456,14 @@ function RowSkeleton() {
 
 // ── transcript ───────────────────────────────────────────────────────────────
 
-function Transcript({ c, onPatch, onDeleted, preview = false }) {
-  const [draft, setDraft] = useState("");
+function Transcript({ c, onDeleted, preview = false }) {
   const [messages, setMessages] = useState(c.messages);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
 
-  const isLiveChat = c.botMode === LIVE_CHAT_MODE;
-
   // Refresh the transcript from the server when the selected conversation
-  // changes (the list payload may be slightly stale).
+  // changes (the list payload may be slightly stale). Read-only — the inbox
+  // never writes messages back.
   useEffect(() => {
     if (preview) { setMessages(c.messages); return; }  // teaser → no message fetch
     let cancelled = false;
@@ -505,45 +483,6 @@ function Transcript({ c, onPatch, onDeleted, preview = false }) {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.id, preview]);
-
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || busy) return;
-    setBusy(true); setNotice(null);
-    try {
-      const res = await sendAgentReply(c.id, text);
-      setMessages((m) => [...m, { id: res.id || `tmp-${Date.now()}`, role: "agent", text: res.content || text, time: fmtTime(res.created_at) }]);
-      setDraft("");
-      onPatch(c.id, { humanActive: true, tag: "You're live", tagTone: "blue", bucket: "needs", preview: text });
-    } catch (err) {
-      const status = err?.response?.status;
-      setNotice(status === 403
-        ? "Replies are only allowed on AI + Live chat bots. Switch this bot's mode in its settings."
-        : "Couldn't send your reply. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const doTakeOver = async () => {
-    setBusy(true); setNotice(null);
-    try {
-      const res = await takeOverConversation(c.id);
-      onPatch(c.id, { humanActive: res.human_active ?? true, tag: "You're live", tagTone: "blue", bucket: "needs" });
-    } catch (err) {
-      setNotice(err?.response?.status === 403 ? "Take-over is only available on AI + Live chat bots." : "Couldn't take over.");
-    } finally { setBusy(false); }
-  };
-
-  const doHandBack = async () => {
-    setBusy(true); setNotice(null);
-    try {
-      const res = await handBackConversation(c.id);
-      onPatch(c.id, { humanActive: res.human_active ?? false, tag: c.needsHuman ? "Needs you" : "AI handling", tagTone: c.needsHuman ? "amber" : "blue" });
-    } catch {
-      setNotice("Couldn't hand back to AI.");
-    } finally { setBusy(false); }
-  };
 
   const doDelete = async () => {
     if (!window.confirm("Delete this conversation and its messages? This can't be undone.")) return;
@@ -576,17 +515,11 @@ function Transcript({ c, onPatch, onDeleted, preview = false }) {
         </div>
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-          {c.bucket === "needs" && !c.humanActive && <Pill bg="var(--amber-50)" color="var(--amber)" dot>Needs you</Pill>}
-          {isLiveChat && c.isActive && (
-            c.humanActive
-              ? <button style={ghostBtn} onClick={doHandBack} disabled={busy}><RotateCcw size={14} /> Hand back to AI</button>
-              : <button style={primaryBtn} onClick={doTakeOver} disabled={busy}><UserPlus size={14} /> Take over</button>
-          )}
           <button style={iconBtn} onClick={doDelete} disabled={busy} title="Delete conversation"><Trash2 size={15} /></button>
         </div>
       </div>
 
-      {/* messages */}
+      {/* messages (read-only transcript) */}
       <div style={{ flex: 1, overflowY: "auto", padding: "20px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ alignSelf: "center", fontSize: 11, color: "var(--ink-400)", background: "var(--surface-sunk)", padding: "3px 12px", borderRadius: 100 }}>
           Started {fmtStarted(c.createdAt)}
@@ -604,48 +537,11 @@ function Transcript({ c, onPatch, onDeleted, preview = false }) {
             <div style={{ flex: 1, height: 1, background: "var(--hairline)" }} />
           </div>
         )}
-      </div>
-
-      {/* composer */}
-      <div style={{ padding: "12px 20px 16px", borderTop: "1px solid var(--hairline)", background: "var(--surface)", flexShrink: 0 }}>
         {notice && (
-          <div style={{ marginBottom: 8, fontSize: 12, color: "var(--amber)", display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ alignSelf: "center", fontSize: 12, color: "var(--amber)", display: "inline-flex", alignItems: "center", gap: 6 }}>
             <AlertTriangle size={13} /> {notice}
           </div>
         )}
-        {!isLiveChat && (
-          <div style={{ marginBottom: 8, fontSize: 12, color: "var(--ink-400)" }}>
-            This bot runs in AI-only mode. Enable “AI + Live chat” in the bot's settings to reply as an agent.
-          </div>
-        )}
-        <div style={{
-          display: "flex", alignItems: "flex-end", gap: 10,
-          border: "1px solid var(--hairline-2)", borderRadius: 14,
-          background: "var(--surface-sunk)", padding: "8px 8px 8px 14px",
-          opacity: isLiveChat ? 1 : 0.6,
-        }}>
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-            rows={1}
-            disabled={!isLiveChat || busy}
-            placeholder={isLiveChat ? "Type a reply…  (this pauses the AI for this chat)" : "Live chat is disabled for this bot"}
-            style={{
-              flex: 1, resize: "none", border: "none", outline: "none", background: "transparent",
-              fontSize: 13.5, lineHeight: 1.5, color: "var(--ink-800)", fontFamily: "inherit",
-              padding: "6px 0", maxHeight: 120,
-            }}
-          />
-          <button onClick={send} disabled={!isLiveChat || busy || !draft.trim()} style={{
-            width: 38, height: 38, borderRadius: 11, border: "none",
-            cursor: (!isLiveChat || busy || !draft.trim()) ? "default" : "pointer",
-            background: (draft.trim() && isLiveChat && !busy) ? "var(--accent)" : "var(--ink-300)",
-            display: "grid", placeItems: "center", flexShrink: 0,
-          }}>
-            <Send size={16} color="#fff" />
-          </button>
-        </div>
       </div>
     </>
   );
@@ -724,7 +620,7 @@ function ContactPanel({ c }) {
   const rows = [
     c.email && { icon: Mail, label: "Email", value: c.email },
     c.referrer && { icon: Link2, label: "Came from", value: c.referrer },
-    { icon: Bot, label: "Chatbot", value: c.botName, accent: true },
+    { icon: Bot, label: "Agent", value: c.botName, accent: true },
     { icon: UserIcon, label: "Assigned to", value: c.humanActive ? "You" : "Kylo AI" },
     { icon: Clock, label: "Started", value: fmtStarted(c.createdAt) },
   ].filter(Boolean);
@@ -807,10 +703,10 @@ export function ConversationsEmpty() {
           </div>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "var(--ink-900)" }}>No conversations yet</h2>
           <p style={{ margin: "10px 0 22px", fontSize: 13.5, lineHeight: 1.6, color: "var(--ink-500)" }}>
-            When your chatbot starts chatting with visitors on your website, every conversation lands here — with full transcripts and one-tap human handoff.
+            When your agent starts chatting with visitors on your website, every conversation lands here — with full transcripts and one-tap human handoff.
           </p>
           <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-            <a href="/chatbots/new" style={{ ...primaryBtn, padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><Plus size={15} /> Create a chatbot</a>
+            <a href="/chatbots/new" style={{ ...primaryBtn, padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><Plus size={15} /> Create an agent</a>
             <a href="/chatbots" style={{ ...ghostBtn, padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><Code2 size={15} /> Get embed code</a>
           </div>
         </div>

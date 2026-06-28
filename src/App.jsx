@@ -27,6 +27,7 @@ const ResetPassword   = lazy(() => import("./features/auth/resetpassword/ResetPa
 const Chatbots      = lazy(() => import("./features/chatbots/list/ChatbotsPage"));
 const Profile       = lazy(() => import("./features/profile/ProfilePage"));
 const Conversations = lazy(() => import("./features/conversations/ConversationsPage"));
+const Leads         = lazy(() => import("./features/leads/LeadsPage"));
 const Analytics     = lazy(() => import("./features/analytics/AnalyticsPage"));
 const Team          = lazy(() => import("./features/team/TeamPage"));
 const Sources       = lazy(() => import("./features/sources/SourcesPage"));
@@ -158,8 +159,11 @@ export default function App() {
                     <Route path="profile"        element={<ErrorBoundary><Profile /></ErrorBoundary>} />
                     <Route path="team"           element={<ErrorBoundary><Team /></ErrorBoundary>} />
                     <Route path="chatbots"       element={<ErrorBoundary><Chatbots /></ErrorBoundary>} />
-                    <Route path="conversations"  element={<ErrorBoundary><FeatureGate feature="conversations" title="Conversations is a paid feature" blurb="See and handle every visitor chat across your bots in one inbox. Upgrade to unlock the conversation inbox." perks={["Unified inbox across all bots", "Live takeover & agent replies", "Ratings and filters"]}><Conversations /></FeatureGate></ErrorBoundary>} />
-                    <Route path="analytics"      element={<ErrorBoundary><FeatureGate feature="analytics" title="Analytics is a paid feature" blurb="Track volume, resolution rate and your top questions across every bot. Upgrade to unlock analytics." perks={["Volume & resolution trends", "Per-bot breakdown", "Top customer questions"]}><Analytics /></FeatureGate></ErrorBoundary>} />
+                    <Route path="conversations"  element={<ErrorBoundary><FeatureGate feature="conversations" title="Conversations is a paid feature" blurb="See and handle every visitor chat across your agents in one inbox. Upgrade to unlock the conversation inbox." perks={["Unified inbox across all agents", "Live takeover & agent replies", "Ratings and filters"]}><Conversations /></FeatureGate></ErrorBoundary>} />
+                    {/* Leads — the ROI surface. Left ungated for now (no FeatureGate);
+                        wrap it like /analytics if it should become a paid feature. */}
+                    <Route path="leads"          element={<ErrorBoundary><Leads /></ErrorBoundary>} />
+                    <Route path="analytics"      element={<ErrorBoundary><FeatureGate feature="analytics" title="Analytics is a paid feature" blurb="Track volume, resolution rate and your top questions across every agent. Upgrade to unlock analytics." perks={["Volume & resolution trends", "Per-agent breakdown", "Top customer questions"]}><Analytics /></FeatureGate></ErrorBoundary>} />
                     {/* Global /sources is retired — knowledge is bot-scoped now.
                         Redirect to the bot list so the user can pick a bot. */}
                     <Route path="sources"        element={<Navigate to="/chatbots" replace />} />
@@ -194,12 +198,10 @@ export default function App() {
                       <Route path="sources"     element={<ErrorBoundary><Sources /></ErrorBoundary>} />
                       {/* Backward-compat: legacy /train bookmarks redirect to /sources */}
                       <Route path="train"       element={<Navigate to="../sources" replace />} />
-                      {/* Skills + Flows are both gated until they ship. Direct
-                          URL hits redirect to /behavior (the natural landing
-                          tab for an existing bot). Lift the redirects once
-                          each feature is shippable — also lift the
-                          `comingSoon: true` flag in CreateChatbotLayout.jsx. */}
-                      <Route path="skills"      element={<Navigate to="../behavior" replace />} />
+                      {/* Skills is live. Flows is still gated — its direct URL
+                          redirects to /behavior; lift it (and the `comingSoon`
+                          flag in CreateChatbotLayout.jsx) once Flows ships. */}
+                      <Route path="skills"      element={<ErrorBoundary><SkillsTab /></ErrorBoundary>} />
                       <Route path="flows"       element={<Navigate to="../behavior" replace />} />
                       <Route path="customize"   element={<ErrorBoundary><Step3Customize /></ErrorBoundary>} />
                       <Route path="embed"       element={<ErrorBoundary><Step4EmbedWidget /></ErrorBoundary>} />

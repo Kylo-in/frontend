@@ -17,7 +17,7 @@ import {
 const ONBOARDING_STEPS = [
   { id: "connect",   Icon: Database,     title: "Connect a data source", description: "Upload PDFs and docs, or crawl your website URL.", time: "2 min" },
   { id: "customize", Icon: Palette,      title: "Customise appearance",  title2: "Customize appearance", description: "Match your brand colours, name and tone of voice.", time: "1 min" },
-  { id: "test",      Icon: FlaskConical, title: "Test your bot",         description: "Try real conversations in the sandbox preview.",  time: "1 min" },
+  { id: "test",      Icon: FlaskConical, title: "Test your agent",       description: "Try real conversations in the sandbox preview.",  time: "1 min" },
   { id: "deploy",    Icon: Globe,        title: "Deploy",                description: "Drop the widget on your site or connect WhatsApp.", time: "1 min" },
 ];
 
@@ -72,7 +72,7 @@ export default function OnboardingView({
 
             <p className="onboard-subhead">
               Point Kylo at your website or upload your docs. Our retrieval
-              engine indexes everything and your bot answers customers in
+              engine indexes everything and your AI agent answers customers in
               your voice, grounded in your content.
             </p>
 
@@ -86,13 +86,13 @@ export default function OnboardingView({
                 {locked ? (
                   <>
                     <Lock size={16} />
-                    Upgrade to create a bot
+                    Upgrade to create an agent
                   </>
                 ) : isCreating ? (
                   "Creating…"
                 ) : (
                   <>
-                    Create your first bot
+                    Create your first agent
                     <ArrowRight size={16} />
                   </>
                 )}

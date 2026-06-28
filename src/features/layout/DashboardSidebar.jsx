@@ -12,7 +12,7 @@ import {
   IconCollapseLeft,
   IconChevRight,
 } from "../../components/ui/KyloIcons";
-import { Layers, Rocket, Zap } from "lucide-react";
+import { Layers, Rocket, Zap, UserPlus } from "lucide-react";
 import logoSmall from "../../assets/kylo-small.png";
 import { useSubscription } from "../../context/SubscriptionContext";
 import { useAuth } from "../../context/AuthContext";
@@ -232,7 +232,7 @@ function UsageMeter({ collapsed }) {
 const PRIMARY_NAV = [
   {
     id: "chatbots",
-    label: "Chatbots",
+    label: "Agents",
     path: "/chatbots",
     icon: IconBots,
     dot: true,
@@ -248,6 +248,12 @@ const PRIMARY_NAV = [
     label: "Conversations",
     path: "/conversations",
     icon: IconInbox,
+  },
+  {
+    id: "leads",
+    label: "Leads",
+    path: "/leads",
+    icon: UserPlus,
   },
   // Cross-bot Sources entry retired — knowledge is bot-scoped now and lives
   // under /chatbots/:id/sources inside each bot's edit view.

@@ -53,21 +53,21 @@ const ChatbotNotFound = ({ chatbotId }) => {
             text-h4 = 24px, identical to text-2xl. neutral-800 for headings
             per theme.js §1 (neutral-900 is reserved for near-black UI chrome). */}
         <h1 className="text-h4 font-bold text-neutral-800 mb-3">
-          Chatbot Not Found
+          Agent Not Found
         </h1>
 
         {/* Body text
             text-sm text-gray-600 leading-relaxed
             → text-body-small text-neutral-500 leading-loose */}
         <p className="text-body-small text-neutral-500 leading-loose mb-6">
-          The chatbot you're looking for doesn't exist or may have been deleted.
+          The agent you're looking for doesn't exist or may have been deleted.
         </p>
 
         {/* Chatbot ID block */}
         {chatbotId && (
           <div className="mb-6 p-3 bg-neutral-50 rounded-lg border border-neutral-200">
             {/* text-xs text-gray-500 → text-caption text-neutral-400 */}
-            <p className="text-caption text-neutral-400 mb-1">Chatbot ID</p>
+            <p className="text-caption text-neutral-400 mb-1">Agent ID</p>
             {/* text-sm text-gray-700 → text-body-small text-neutral-700 */}
             <code className="text-body-small text-neutral-700 font-mono break-all">
               {chatbotId}
@@ -100,7 +100,7 @@ const ChatbotNotFound = ({ chatbotId }) => {
             className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-500 hover:bg-primary-600 active:bg-primary-700 text-white rounded-xl font-semibold text-body-base shadow-md hover:shadow-lg hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
           >
             <Home className="w-4 h-4" aria-hidden="true" />
-            All Chatbots
+            All Agents
           </button>
         </div>
 
@@ -113,7 +113,7 @@ const ChatbotNotFound = ({ chatbotId }) => {
           >
             Contact support
           </a>
-          {' '}or check your chatbot list.
+          {' '}or check your agent list.
         </p>
       </div>
     </div>

@@ -102,7 +102,7 @@ export default function Step1Identity() {
     <>
       <TabHeader
         title="Identity"
-        subtitle="Your bot's internal name and the first message visitors see when the widget opens."
+        subtitle="Your agent's internal name and the first message visitors see when the widget opens."
         saving={saving}
         savedAt={savedAt}
         saveError={error}

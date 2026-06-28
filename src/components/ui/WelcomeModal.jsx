@@ -32,7 +32,7 @@ export default function WelcomeModal({ onClose, user }) {
         </div>
         
         <p className="text-gray-600 mb-8 leading-relaxed">
-          We're excited to have you! Explore your dashboard, set up your chatbot, 
+          We're excited to have you! Explore your dashboard, set up your agent,
           or start customizing your workspace.
         </p>
         

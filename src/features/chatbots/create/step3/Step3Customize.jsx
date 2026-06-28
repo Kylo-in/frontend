@@ -515,8 +515,8 @@ const Step3Customize = () => {
               disabled={!hasUrl}
               title={
                 hasUrl
-                  ? "Preview your bot attached to your website"
-                  : "Add your website URL first to preview the bot attached to it"
+                  ? "Preview your agent attached to your website"
+                  : "Add your website URL first to preview the agent attached to it"
               }
               onClick={() => hasUrl && setPreviewExpanded(true)}
               style={{
@@ -682,7 +682,7 @@ const Step3Customize = () => {
 
             {/* ── Bot identity ───────────────────────────────────────────── */}
             <SectionCard
-              title="Bot identity"
+              title="Agent identity"
               description="Name and opening message visitors see."
             >
               <label style={{

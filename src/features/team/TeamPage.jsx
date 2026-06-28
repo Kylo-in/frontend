@@ -37,9 +37,9 @@ const ROLE_META = {
   owner:  { label: "Owner",  icon: Crown,  color: "#B45309", tint: "rgba(217,119,6,0.14)",
             desc: "Full access plus billing. Can't be changed." },
   admin:  { label: "Admin",  icon: Shield, color: "#2563EB", tint: "rgba(37,99,235,0.14)",
-            desc: "Manage chatbots, team and settings. No billing ownership." },
+            desc: "Manage agents, team and settings. No billing ownership." },
   editor: { label: "Editor", icon: Pencil, color: "#7C3AED", tint: "rgba(124,58,237,0.14)",
-            desc: "Build and edit chatbots, handle conversations. Cannot delete bots." },
+            desc: "Build and edit agents, handle conversations. Cannot delete agents." },
   viewer: { label: "Viewer", icon: Eye,    color: "#64748B", tint: "rgba(100,116,139,0.16)",
             desc: "Read-only access to analytics and conversations." },
 };
@@ -51,9 +51,9 @@ const ROLE_DEFAULT_PERMS = {
 };
 
 const PERMS = [
-  { key: "create", label: "Create", desc: "Spin up new bots and run the setup wizard." },
+  { key: "create", label: "Create", desc: "Spin up new agents and run the setup wizard." },
   { key: "edit",   label: "Edit",   desc: "Change behaviour, knowledge, appearance and deploy." },
-  { key: "delete", label: "Delete", desc: "Permanently remove a chatbot and its data." },
+  { key: "delete", label: "Delete", desc: "Permanently remove an agent and its data." },
 ];
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -232,7 +232,7 @@ function PermCells({ perms, locked, onToggle }) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", alignItems: "center" }}>
       {PERMS.map((p) => (
         <div key={p.key} style={{ display: "flex", justifyContent: "center" }}>
-          <Switch on={!!perms[p.key]} disabled={locked} ariaLabel={`${p.label} chatbots`}
+          <Switch on={!!perms[p.key]} disabled={locked} ariaLabel={`${p.label} agents`}
             onChange={(v) => onToggle(p.key, v)} />
         </div>
       ))}
@@ -461,13 +461,13 @@ function InviteDrawer({ open, busy, onClose, onSend, seatsLeft }) {
             })}
           </div>
 
-          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-800)", margin: "20px 0 3px" }}>Chatbot permissions</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-800)", margin: "20px 0 3px" }}>Agent permissions</div>
           <div style={{ fontSize: 12, color: "var(--ink-500)", marginBottom: 10 }}>Start from the role default, then fine-tune.</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {PERMS.map((p, i) => (
               <div key={p.key} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 0", borderTop: i === 0 ? "none" : "1px solid var(--hairline)" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink-900)" }}>{p.label} chatbots</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink-900)" }}>{p.label} agents</div>
                   <div style={{ fontSize: 12, color: "var(--ink-500)" }}>{p.desc}</div>
                 </div>
                 <Switch on={!!perms[p.key]} ariaLabel={p.label} onChange={(v) => setPerms((s) => ({ ...s, [p.key]: v }))} />
@@ -510,7 +510,7 @@ function RemoveModal({ member, busy, onCancel, onConfirm }) {
         </span>
         <div style={{ fontSize: 17, fontWeight: 700, color: "var(--ink-900)", marginBottom: 8 }}>Remove {member.name || member.email}?</div>
         <p style={{ fontSize: 13.5, color: "var(--ink-600)", lineHeight: 1.55, margin: "0 0 20px" }}>
-          They'll immediately lose access to this workspace and any chatbots they manage.
+          They'll immediately lose access to this workspace and any agents they manage.
           Conversations they handled stay in your history. This frees up one seat.
         </p>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
@@ -541,7 +541,7 @@ function EmptyState({ onInvite, planName, seatLimit, noSeats, seatTip }) {
         </span>
         <div style={{ position: "relative", fontSize: 20, fontWeight: 700, color: "var(--ink-900)", marginBottom: 8 }}>It's just you right now</div>
         <p style={{ position: "relative", fontSize: 13.5, color: "var(--ink-500)", maxWidth: 440, margin: "0 auto 20px", lineHeight: 1.55 }}>
-          Invite teammates to help build chatbots and handle conversations. Give each person exactly the access they need — from full admin to view-only.
+          Invite teammates to help build agents and handle conversations. Give each person exactly the access they need — from full admin to view-only.
         </p>
         <span style={{ position: "relative", display: "inline-flex" }}>
           <Tooltip content={noSeats ? seatTip : null} align="left">
@@ -744,7 +744,7 @@ export default function TeamPage() {
             <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.05em", color: "var(--ink-400)" }}>MEMBER</span>
             <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.05em", color: "var(--ink-400)" }}>ROLE</span>
             <div>
-              <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.05em", color: "var(--ink-400)", textAlign: "center", marginBottom: 4 }}>CHATBOT PERMISSIONS</div>
+              <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.05em", color: "var(--ink-400)", textAlign: "center", marginBottom: 4 }}>AGENT PERMISSIONS</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)" }}>
                 {PERMS.map((p) => <span key={p.key} style={{ fontSize: 10.5, fontWeight: 600, color: "var(--ink-400)", textAlign: "center" }}>{p.label}</span>)}
               </div>

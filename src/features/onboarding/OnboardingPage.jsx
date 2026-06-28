@@ -57,7 +57,7 @@ const STEPS = [
   { key: "business",  title: "Your business",      subtitle: "Company & team" },
   { key: "goals",     title: "What it should do",  subtitle: "Goals & channels" },
   { key: "scale",     title: "Languages & scale",  subtitle: "Reach & volume" },
-  { key: "connect",   title: "Connect",            subtitle: "Train your first bot" },
+  { key: "connect",   title: "Connect",            subtitle: "Train your first agent" },
 ];
 
 // ───────────────────────────────────────────────────────────────
@@ -673,7 +673,7 @@ export default function OnboardingPage() {
       () => null,
       () => {
         if (!(form.goals && form.goals.length))
-          return "Pick at least one thing your bot should do.";
+          return "Pick at least one thing your agent should do.";
         if (!(form.deployment_channels && form.deployment_channels.length))
           return "Choose where you want to deploy it.";
         return null;
@@ -838,7 +838,7 @@ export default function OnboardingPage() {
             <StepHeader
               icon={Target}
               eyebrow="Your goals"
-              title="What should your bot do first?"
+              title="What should your agent do first?"
               subtitle="Pick everything that applies — you can add more later."
             />
             <div className="space-y-7">
@@ -881,7 +881,7 @@ export default function OnboardingPage() {
               icon={Languages}
               eyebrow="Languages & scale"
               title="Who will it talk to?"
-              subtitle="We optimize the bot's voice and pricing recommendation based on this."
+              subtitle="We optimize the agent's voice and pricing recommendation based on this."
             />
             <div className="space-y-6">
               <div>
@@ -913,7 +913,7 @@ export default function OnboardingPage() {
               icon={Sparkles}
               eyebrow="Almost done"
               title="Connect your website"
-              subtitle="We'll crawl it to train your first chatbot. You can skip and add sources later."
+              subtitle="We'll crawl it to train your first agent. You can skip and add sources later."
             />
             <div className="space-y-6">
               <div>

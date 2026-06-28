@@ -1,6 +1,6 @@
 // src/features/chatbots/_shared/forms/ChoiceCard.jsx
 //
-// Selectable tile for radio-style choices (bot mode, personality, plan).
+// Selectable tile for radio-style choices (personality, plan, etc.).
 // Used inside a wrapping <ChoiceGrid> so the gap + columns stay consistent.
 //
 //   <ChoiceGrid columns={2}>
@@ -10,8 +10,8 @@
 //         icon={o.icon}
 //         label={o.label}
 //         description={o.description}
-//         selected={form.bot_mode === o.value}
-//         onSelect={() => set("bot_mode", o.value)}
+//         selected={form.personality === o.value}
+//         onSelect={() => set("personality", o.value)}
 //       />
 //     ))}
 //   </ChoiceGrid>

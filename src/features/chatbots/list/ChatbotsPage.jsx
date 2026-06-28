@@ -73,7 +73,7 @@ export default function Dashboard() {
       .then((data) => { setChatbots(data); setError(null); })
       .catch((err) => {
         console.error("Failed to fetch chatbots:", err);
-        setError("Failed to load chatbots. Please try again.");
+        setError("Failed to load agents. Please try again.");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -117,8 +117,8 @@ export default function Dashboard() {
       };
 
       const defaults = {
-        name:        uniqueName(`Chatbot ${chatbots.length + 1}`),
-        description: "New chatbot",
+        name:        uniqueName(`Agent ${chatbots.length + 1}`),
+        description: "New agent",
         temperature: 0.7,
         model:       "gpt-5-nano",
       };
@@ -136,7 +136,7 @@ export default function Dashboard() {
         || data?.message
         || data?.name?.[0]
         || (typeof data === "string" ? data : "")
-        || "Failed to create chatbot";
+        || "Failed to create agent";
       // Backend now returns 402 for both "trial expired" and "chatbot limit
       // reached" (was previously a mix of 400/403). The shared apiClient
       // interceptor also emits a kylo:limit-reached event but we open the
@@ -166,7 +166,7 @@ export default function Dashboard() {
       setChatbots(prev => prev.filter(b => b.id !== deleteTarget.id));
       setDeleteTarget(null);
     } catch (err) {
-      const msg = err.response?.data?.detail || err.response?.data?.message || "Failed to delete chatbot";
+      const msg = err.response?.data?.detail || err.response?.data?.message || "Failed to delete agent";
       setError(msg);
     } finally {
       setIsDeleting(false);
@@ -242,7 +242,7 @@ function DeleteChatbotModal({ bot, busy, onCancel, onConfirm }) {
     >
       <div style={{ background: "var(--surface)", borderRadius: 16, width: "100%", maxWidth: 460, boxShadow: "var(--shadow-lg)" }}>
         <div style={{ padding: "20px 24px 12px", borderBottom: "1px solid var(--hairline)" }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--red)" }}>Delete chatbot</h3>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--red)" }}>Delete agent</h3>
           <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--ink-500)" }}>
             This hides <strong>{bot.name}</strong> from your dashboard and disables its embed token and chat endpoint immediately. Conversations and analytics are kept for your records.
           </p>
@@ -286,7 +286,7 @@ function DeleteChatbotModal({ bot, busy, onCancel, onConfirm }) {
               border: "none", cursor: matches && !busy ? "pointer" : "not-allowed",
             }}
           >
-            {busy ? "Deleting…" : "Delete chatbot"}
+            {busy ? "Deleting…" : "Delete agent"}
           </button>
         </div>
       </div>
@@ -483,7 +483,7 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
             </a>
             {canCreate && (
               <button className="btn btn-primary" onClick={() => onCreate()} disabled={isCreating}>
-                <IconPlus size={15} /> New chatbot
+                <IconPlus size={15} /> New agent
               </button>
             )}
           </div>
@@ -518,7 +518,7 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
         <div className="dash-cols">
           <div className="dash-main">
             <div className="dash-sec-head">
-              <h2>Your chatbots</h2>
+              <h2>Your agents</h2>
               <button className="dash-link" onClick={() => navigate("/analytics")}>
                 Manage all <IconChevRight size={14} />
               </button>
@@ -641,7 +641,7 @@ function NewDashBotCard({ isCreating, onCreate }) {
           ? <span style={{ width: 18, height: 18, borderRadius: "50%", border: "2.5px solid var(--accent)", borderTopColor: "transparent", animation: "spin 0.7s linear infinite", display: "inline-block" }} />
           : <IconPlus size={20} />}
       </span>
-      <div className="t">{isCreating ? "Creating…" : "New chatbot"}</div>
+      <div className="t">{isCreating ? "Creating…" : "New agent"}</div>
       <div className="s">Point it at a website or upload docs</div>
     </div>
   );
@@ -695,7 +695,7 @@ function KnowledgeGaps({ questions, bots, onAdd }) {
         <div className="gaps-row first" style={{ color: "var(--ink-500)", fontSize: 12.5 }}>Loading…</div>
       ) : rows.length === 0 ? (
         <div className="gaps-row first" style={{ color: "var(--ink-500)", fontSize: 12.5 }}>
-          No questions yet — they’ll appear here as visitors chat with your bot.
+          No questions yet — they’ll appear here as visitors chat with your agent.
         </div>
       ) : (
         rows.map((g, i) => (
@@ -740,7 +740,7 @@ function GrowthWidget({ planName, subscription, convUsage, botUsage, onUpgrade, 
 
       {botUsage && (
         <>
-          <div className="growth-row"><span>Active bots</span><span className="v">{botUsage.unlimited ? "Unlimited" : `${botUsage.used || 0} / ${botUsage.max || 0}`}</span></div>
+          <div className="growth-row"><span>Active agents</span><span className="v">{botUsage.unlimited ? "Unlimited" : `${botUsage.used || 0} / ${botUsage.max || 0}`}</span></div>
           {botPct != null && <div className={`bar${botUsage.status === "blocked" ? " warn" : ""}`}><span style={{ width: `${botPct}%` }} /></div>}
         </>
       )}

@@ -44,7 +44,7 @@
 // PATCH /chatbot/:id/.
 
 import React, { useContext, useCallback, useState, useRef, useEffect } from "react";
-import { Bot, Users, Sparkles, MessageSquare, Lock, Loader2, ChevronDown, Check } from "lucide-react";
+import { Sparkles, MessageSquare, Lock, Loader2, ChevronDown, Check } from "lucide-react";
 
 import { TabHeader, TabBody, SectionCard } from "../../_shared";
 import {
@@ -78,11 +78,6 @@ const TONES = [
   { value: "friendly",     label: "Friendly"     },
   { value: "creative",     label: "Creative"     },
   { value: "custom",       label: "Custom"       },
-];
-
-const BOT_MODES = [
-  { value: "ai_only",           label: "AI only", icon: Bot },
-  { value: "ai_with_live_chat", label: "AI + live", icon: Users },
 ];
 
 // ── AI quality tiers (architecture §1–6) ─────────────────────────────────
@@ -133,7 +128,6 @@ const MAX_STARTERS    = 6;
 const MAX_STARTER_LEN = 80;
 
 const DEFAULTS = {
-  bot_mode:              "ai_only",
   personality:           "professional",
   system_instructions:   "",
   temperature:           0.7,
@@ -144,7 +138,6 @@ const DEFAULTS = {
 };
 
 const hydrate = (bot) => ({
-  bot_mode:            bot?.bot_mode    ?? DEFAULTS.bot_mode,
   personality:         bot?.personality ?? DEFAULTS.personality,
   system_instructions: bot?.system_instructions ?? "",
   temperature:         typeof bot?.temperature === "number" ? bot.temperature : DEFAULTS.temperature,
@@ -637,21 +630,6 @@ export default function BehaviorTab() {
                   />
                 </div>
               </div>
-            </SubSection>
-
-            {/* Conversation mode — segmented (solid dark active) to match
-                the design's inverted-toggle treatment, sibling to Reply
-                length below. */}
-            <SubSection
-              title="Conversation mode"
-              description="Whether a human can take over from the inbox."
-            >
-              <Segment
-                ariaLabel="Conversation mode"
-                options={BOT_MODES}
-                value={form.bot_mode}
-                onChange={(v) => { set("bot_mode", v); flushNow(); }}
-              />
             </SubSection>
 
             {/* Response style */}

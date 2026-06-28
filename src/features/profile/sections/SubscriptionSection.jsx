@@ -204,7 +204,7 @@ function CancelConfirmDialog({ plan, periodEnd, onConfirm, onClose, loading }) {
         <p className="text-sm text-[var(--ink-500)] mb-6 leading-relaxed">
           You'll keep full access until{" "}
           <span className="font-medium text-[var(--ink-800)]">{fmtDateLong(periodEnd) || "the end of your billing period"}</span>.
-          After that, chatbot creation and editing will be paused.
+          After that, agent creation and editing will be paused.
         </p>
         <div className="flex gap-3">
           <button
@@ -272,7 +272,7 @@ function PlanCard({
   const kbSize = formatKbSize(plan.max_kb_characters);
 
   const features = [
-    { label: `${formatLimit(plan.max_chatbots)} chatbot${plan.max_chatbots === 1 ? "" : "s"}` },
+    { label: `${formatLimit(plan.max_chatbots)} agent${plan.max_chatbots === 1 ? "" : "s"}` },
     { label: `${formatLimit(plan.max_conversations_per_month)} conversations / month` },
     ...(kbSize
       ? [{ label: kbSize.headline + (kbSize.hint ? ` (${kbSize.hint})` : "") }]
@@ -361,7 +361,7 @@ function PlanCard({
 
       <p className="text-[12px] text-[var(--ink-500)] mb-4">
         {plan.display_name === "Free"   && "For trying Kylo out — no card needed"}
-        {plan.display_name === "Launch" && "For getting your first bot live"}
+        {plan.display_name === "Launch" && "For getting your first agent live"}
         {plan.display_name === "Growth" && "For growing customer volume"}
         {plan.display_name === "Scale"  && "For high-traffic businesses"}
         {isEnterprise                   && "For custom scale and compliance"}
@@ -616,7 +616,7 @@ function CompactSummary({
           {currentPlan && currentPlan.max_chatbots > 0 && (
             <div>
               <div className="flex items-baseline justify-between mb-2">
-                <span className="text-[12.5px] font-medium text-[var(--ink-700)]">Active bots</span>
+                <span className="text-[12.5px] font-medium text-[var(--ink-700)]">Active agents</span>
                 <span className="text-[12.5px] text-[var(--ink-500)]">
                   <span className="font-semibold text-[var(--ink-900)]">{botsUsed}</span>
                   {" / "}{currentPlan.max_chatbots === -1 ? "Unlimited" : currentPlan.max_chatbots}
@@ -748,13 +748,13 @@ function PlansAndBilling({
           {/* Usage bars row */}
           <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
             <UsageBar label="Conversations" used={usageUsed} max={usageMax} color="var(--accent)" />
-            <UsageBar label="Active chatbots"
+            <UsageBar label="Active agents"
               used={sub?.usage?.chatbots_used ?? sub?.usage?.active_chatbots ?? sub?.active_bots ?? 0}
               max={currentPlan?.max_chatbots ?? 0}
               color="var(--red)"
               footer={
                 currentPlan && (sub?.usage?.chatbots_used ?? sub?.usage?.active_chatbots ?? 0) >= currentPlan.max_chatbots
-                  ? "At your bot limit — upgrade to add more"
+                  ? "At your agent limit — upgrade to add more"
                   : null
               }
             />
@@ -839,7 +839,7 @@ function PlansAndBilling({
               </p>
             </div>
             <ul className="hidden md:flex flex-wrap gap-x-6 gap-y-1 text-[12.5px] text-[var(--ink-700)] max-w-md">
-              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Unlimited bots & conversations</li>
+              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Unlimited agents & conversations</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Standard, Advanced, Premium &amp; Flagship AI</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />Custom SLA + dedicated support</li>
               <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-[var(--green)]" />On-prem / VPC deployment</li>
@@ -1295,7 +1295,7 @@ export default function SubscriptionSection({ user }) {
               {sub.status === "halted" ? "Your subscription is on hold" : "Your subscription is no longer active"}
             </p>
             <p className="text-xs text-[var(--ink-500)] mt-0.5">
-              Reactivate to restore chatbot access. We'll open Razorpay to authorise a fresh mandate.
+              Reactivate to restore agent access. We'll open Razorpay to authorise a fresh mandate.
             </p>
           </div>
           <button onClick={handleReactivate} className="bg-[var(--red)] text-white text-xs font-semibold px-3 py-2 rounded-lg hover:opacity-90 transition whitespace-nowrap">
@@ -1383,7 +1383,7 @@ export default function SubscriptionSection({ user }) {
           <div>
             <p className="text-sm font-semibold text-[var(--ink-900)]">Your trial has ended</p>
             <p className="text-xs text-[var(--ink-500)] mt-0.5">
-              Chatbot creation and editing are paused. Open Manage plan to choose a paid tier.
+              Agent creation and editing are paused. Open Manage plan to choose a paid tier.
             </p>
           </div>
         </div>

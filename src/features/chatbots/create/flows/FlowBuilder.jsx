@@ -559,7 +559,7 @@ export default function FlowBuilder() {
                 AI can't improvise.
               </p>
               <p style={{ margin: "10px 0 0", fontSize: 12, color: "#94A3B8", lineHeight: 1.55 }}>
-                Most bots <strong>don't need this</strong>. If you just want the bot to use
+                Most agents <strong>don't need this</strong>. If you just want the agent to use
                 tools or answer questions, configure Skills and Knowledge instead.
               </p>
 

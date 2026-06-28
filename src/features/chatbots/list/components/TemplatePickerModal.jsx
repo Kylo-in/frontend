@@ -1,58 +1,61 @@
 // src/features/chatbots/list/components/TemplatePickerModal.jsx
 //
-// Step 1 ("Identity") of the New-chatbot wizard: name the bot + pick a
-// starting template. Knowledge (step 2) and Deploy (step 3) happen in the
-// editor the user lands on right after creation — the stepper here just sets
-// that expectation.
+// Step 1 ("Identity") of the New-chatbot wizard: name the bot + describe what
+// it should do. Instead of opaque industry cards, we show an EDITABLE
+// instructions box seeded by a few intent presets (Chatbase-style). Picking a
+// preset fills in the instructions text + tone + which skills to enable, all of
+// which the user can see and tweak before creating. Knowledge (step 2) and
+// Deploy (step 3) happen in the editor the user lands on right after creation.
 
 import React, { useState } from "react";
-import {
-  X, Sparkles, ShoppingCart, Home, Stethoscope,
-  GraduationCap, Headphones, ArrowRight, Bot,
-} from "lucide-react";
+import { X, Sparkles, Headphones, TrendingUp, ShoppingCart, Bot, ArrowRight } from "lucide-react";
 
-// Curated starting points. `blank` skips the prefill; the rest seed the
-// greeting / system prompt / personality so the bot is useful immediately.
-const CHOICES = [
+// Friendly labels for the skills a preset turns on (knowledge search is always
+// on, so it's shown separately and never listed here).
+const TOOL_LABELS = {
+  capture_lead: "capture leads",
+};
+
+// Intent presets. Each seeds the editable instructions (system_instructions),
+// the tone (personality), the greeting, a suggested name, and which optional
+// skills to enable (enabled_tools — keys from apps.chatbots.tools registry).
+const PRESETS = [
   {
-    key: "blank", label: "Blank assistant", sub: "Start from scratch",
-    icon: Bot, color: "#6366F1", bg: "#E0E7FF", blank: true,
-    suggested: "AI Assistant",
+    key: "support", label: "Customer support", icon: Headphones, color: "#0EA5E9", bg: "#E0F2FE",
+    name: "Support Assistant", personality: "professional",
+    greeting: "Hi! How can I help you today?",
+    enabledTools: ["capture_lead"],
+    instructions:
+      "Answer customer questions clearly and concisely from the knowledge base. " +
+      "Stay polite and professional. Capture the visitor's details when useful, and " +
+      "hand off to a human for billing, account, or anything you're unsure about.",
   },
   {
-    key: "ecommerce", label: "E-commerce", sub: "Orders, returns, recommendations",
-    icon: ShoppingCart, color: "#0D7FFF", bg: "#E6F4FF",
-    suggested: "E-commerce Assistant", personality: "friendly",
-    greeting: "Hi there! I'm here to help with your order, returns, or any product questions. How can I assist you today?",
-    systemPrompt: "You are a helpful e-commerce support assistant. Help customers with order tracking, return policies, shipping information, and product recommendations. Be friendly and concise, and escalate complex issues to a human agent.",
+    key: "sales", label: "Sales agent", icon: TrendingUp, color: "#22C55E", bg: "#DCFCE7",
+    name: "Sales Assistant", personality: "friendly",
+    greeting: "Hey! Tell me what you're after and I'll point you to the right option.",
+    enabledTools: ["capture_lead"],
+    instructions:
+      "Engage visitors, understand their needs, and recommend the right product or plan " +
+      "from the knowledge base. Ask a couple of qualifying questions and capture contact " +
+      "details for follow-up. Be confident and consultative — never pushy.",
   },
   {
-    key: "real_estate", label: "Real estate", sub: "Listings, site visits, EMI",
-    icon: Home, color: "#22C55E", bg: "#DCFCE7",
-    suggested: "Real Estate Assistant", personality: "friendly",
-    greeting: "Hi! Are you looking to buy, rent, or sell? I can help you find listings and book a site visit.",
-    systemPrompt: "You are a real estate assistant. Identify whether the visitor is buying, renting, or selling. Capture budget, location, and timeline. Recommend matching listings, answer EMI/loan questions at a high level, and offer to schedule a site visit while collecting contact details.",
+    key: "shopping", label: "Shopping assistant", icon: ShoppingCart, color: "#0D7FFF", bg: "#E6F4FF",
+    name: "Shopping Assistant", personality: "friendly",
+    greeting: "Hi! What are you shopping for today?",
+    enabledTools: ["capture_lead"],
+    instructions:
+      "Help shoppers find products that fit their needs and budget, answer product questions " +
+      "from the knowledge base, and look up order status when asked. Suggest relevant items " +
+      "and keep it warm and helpful.",
   },
   {
-    key: "clinic", label: "Clinic", sub: "Appointments, timings, FAQs",
-    icon: Stethoscope, color: "#06B6D4", bg: "#CFFAFE",
-    suggested: "Clinic Assistant", personality: "professional",
-    greeting: "Hello! I can help with clinic hours, services, or booking an appointment. For emergencies, please call your local emergency number.",
-    systemPrompt: "You are a clinic front-desk assistant. Answer questions about hours, location, services, and insurance, and help book appointments. Never give medical diagnoses or advice. For urgent symptoms, direct the user to emergency services.",
-  },
-  {
-    key: "edtech", label: "Edtech", sub: "Courses, batches, fees",
-    icon: GraduationCap, color: "#F97316", bg: "#FFEDD5",
-    suggested: "Edtech Assistant", personality: "friendly",
-    greeting: "Hi! Curious about our courses, batch timings, or fees? Ask away — I'm happy to help you pick the right program.",
-    systemPrompt: "You are an education assistant. Answer questions about courses, batches, schedules, fees, and admissions from the knowledge base. Capture interested students' contact details and route enrolment queries to the team.",
-  },
-  {
-    key: "support", label: "Support desk", sub: "Tickets, troubleshooting",
-    icon: Headphones, color: "#0EA5E9", bg: "#E0F2FE",
-    suggested: "Support Assistant", personality: "professional",
-    greeting: "Hi! Tell me what's going wrong and I'll help you troubleshoot or raise a ticket.",
-    systemPrompt: "You are a customer support assistant. Diagnose issues step by step using the knowledge base, share fixes clearly, and create a support ticket with the user's details when an issue can't be resolved automatically.",
+    key: "custom", label: "Custom", icon: Bot, color: "#6366F1", bg: "#E0E7FF",
+    name: "AI Assistant", personality: "professional",
+    greeting: "",
+    enabledTools: [],
+    instructions: "",
   },
 ];
 
@@ -92,32 +95,34 @@ function Stepper({ active = 0 }) {
 }
 
 export default function TemplatePickerModal({ onClose, onCreate }) {
-  const [selected, setSelected] = useState(null);
-  const [name, setName] = useState("");
+  const [selectedKey, setSelectedKey] = useState(PRESETS[0].key);
+  const [instructions, setInstructions] = useState(PRESETS[0].instructions);
+  const [name, setName] = useState(PRESETS[0].name);
   const [nameTouched, setNameTouched] = useState(false);
 
-  const pick = (c) => {
-    setSelected(c);
-    if (!nameTouched) setName(c.suggested);   // autofill until the user edits it
+  const preset = PRESETS.find((p) => p.key === selectedKey) || PRESETS[0];
+
+  const pickPreset = (p) => {
+    setSelectedKey(p.key);
+    setInstructions(p.instructions);            // load the preset's instructions
+    if (!nameTouched) setName(p.name);          // autofill name until user edits it
   };
 
   const handleContinue = () => {
-    if (!selected) return;
-    const finalName = name.trim() || selected.suggested;
-    if (selected.blank) {
-      onCreate({ name: finalName });
-    } else {
-      onCreate({
-        name: finalName,
-        temperature: 0.7,
-        model: "gpt-5-nano",
-        personality: selected.personality,
-        initial_greeting: selected.greeting,
-        system_instructions: selected.systemPrompt,
-      });
-    }
+    const finalName = name.trim() || preset.name;
+    const instr = instructions.trim();
+    const payload = {
+      name: finalName,
+      personality: preset.personality,
+      enabled_tools: preset.enabledTools,
+    };
+    if (instr) payload.system_instructions = instr;
+    if (preset.greeting) payload.initial_greeting = preset.greeting;
+    onCreate(payload);
     onClose();
   };
+
+  const canContinue = !!(name.trim() || instructions.trim());
 
   return (
     <div
@@ -132,7 +137,7 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
             <Sparkles size={17} color="var(--accent)" />
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--ink-900)" }}>New chatbot</h3>
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--ink-900)" }}>New agent</h3>
             <p style={{ margin: 0, fontSize: 12, color: "var(--ink-500)" }}>Step 1 of 3 · Identity</p>
           </div>
           <button onClick={onClose} aria-label="Close" style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "var(--ink-400)", padding: 4 }}>
@@ -145,8 +150,9 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
 
         {/* Body */}
         <div style={{ padding: "20px 24px", overflowY: "auto", flex: 1 }}>
+          {/* Name */}
           <label htmlFor="bot-name" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ink-900)", marginBottom: 8 }}>
-            What should we call this bot?
+            What should we call this agent?
           </label>
           <div style={{ display: "flex", alignItems: "center", background: "var(--surface)", border: "1px solid var(--hairline-2)", borderRadius: 11, marginBottom: 22 }}>
             <Bot size={15} style={{ marginLeft: 13, color: "var(--ink-400)" }} />
@@ -159,40 +165,59 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
             />
           </div>
 
-          <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: "var(--ink-900)" }}>Start from a template</p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-            {CHOICES.map((c) => {
-              const Icon = c.icon;
-              const on = selected?.key === c.key;
+          {/* Intent presets */}
+          <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: "var(--ink-900)" }}>What should this agent do?</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+            {PRESETS.map((p) => {
+              const Icon = p.icon;
+              const on = selectedKey === p.key;
               return (
                 <button
-                  key={c.key}
-                  onClick={() => pick(c)}
+                  key={p.key}
+                  onClick={() => pickPreset(p)}
                   style={{
-                    position: "relative", textAlign: "left", display: "flex", alignItems: "center", gap: 12,
-                    padding: "13px 14px", borderRadius: 12, cursor: "pointer",
-                    border: `1.5px solid ${on ? "var(--accent)" : "var(--hairline)"}`,
+                    display: "flex", alignItems: "center", gap: 8, padding: "8px 13px",
+                    borderRadius: 999, cursor: "pointer", fontSize: 13, fontWeight: 600,
+                    border: `1.5px solid ${on ? "var(--accent)" : "var(--hairline-2)"}`,
                     background: on ? "var(--accent-50)" : "var(--surface)",
-                    boxShadow: on ? "0 0 0 3px var(--accent-50)" : "none",
+                    color: on ? "var(--accent)" : "var(--ink-700)",
                     transition: "border-color 120ms, background 120ms",
                   }}
                 >
-                  <span style={{ width: 38, height: 38, borderRadius: 10, background: c.bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-                    <Icon size={19} color={c.color} />
+                  <span style={{ width: 22, height: 22, borderRadius: 7, background: p.bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
+                    <Icon size={13} color={p.color} />
                   </span>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "var(--ink-900)" }}>{c.label}</span>
-                    <span style={{ display: "block", fontSize: 12, color: "var(--ink-500)", marginTop: 1 }}>{c.sub}</span>
-                  </span>
-                  {on && (
-                    <span style={{ position: "absolute", top: 12, right: 12, width: 18, height: 18, borderRadius: "50%", background: "var(--accent)", display: "grid", placeItems: "center" }}>
-                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5l2.5 2.5L8 3" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    </span>
-                  )}
+                  {p.label}
                 </button>
               );
             })}
           </div>
+
+          {/* Editable instructions */}
+          <textarea
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            placeholder="Describe what this agent should do, its tone, and when to escalate to a human…"
+            rows={6}
+            style={{
+              width: "100%", boxSizing: "border-box", padding: "12px 14px", fontSize: 13.5, lineHeight: 1.55,
+              background: "var(--surface)", color: "var(--ink-900)", resize: "vertical",
+              border: "1px solid var(--hairline-2)", borderRadius: 11, outline: "none", fontFamily: "inherit",
+            }}
+          />
+
+          {/* Skills the preset enables — so it's clear what the choice configures */}
+          <p style={{ margin: "10px 2px 0", fontSize: 12, color: "var(--ink-500)", lineHeight: 1.5 }}>
+            <Sparkles size={12} style={{ verticalAlign: "-2px", marginRight: 4, color: "var(--accent)" }} />
+            Always answers from your knowledge.
+            {preset.enabledTools.length > 0 && (
+              <> Also enables{" "}
+                <strong style={{ color: "var(--ink-700)", fontWeight: 600 }}>
+                  {preset.enabledTools.map((k) => TOOL_LABELS[k] || k).join(", ")}
+                </strong>. You can change skills anytime.
+              </>
+            )}
+          </p>
         </div>
 
         {/* Footer */}
@@ -202,13 +227,13 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
           </button>
           <button
             onClick={handleContinue}
-            disabled={!selected}
+            disabled={!canContinue}
             style={{
               marginLeft: "auto", display: "flex", alignItems: "center", gap: 6,
               padding: "9px 20px", borderRadius: 10, fontSize: 13.5, fontWeight: 700,
-              background: selected ? "var(--accent)" : "var(--surface-sunk)",
-              color: selected ? "#fff" : "var(--ink-400)",
-              border: "none", cursor: selected ? "pointer" : "not-allowed",
+              background: canContinue ? "var(--accent)" : "var(--surface-sunk)",
+              color: canContinue ? "#fff" : "var(--ink-400)",
+              border: "none", cursor: canContinue ? "pointer" : "not-allowed",
               transition: "background 120ms",
             }}
           >

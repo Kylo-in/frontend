@@ -139,7 +139,7 @@ export function getTrialBannerInfo(sub) {
 // max=-1 means unlimited; those metrics are always status="ok".
 
 const METRIC_META = {
-  chatbots:      { key: "chatbots",      label: "chatbots",      noun: "chatbot"      },
+  chatbots:      { key: "chatbots",      label: "agents",        noun: "agent"        },
   conversations: { key: "conversations", label: "conversations", noun: "conversation" },
   documents:     { key: "documents",     label: "documents",     noun: "document"     },
   pages:         { key: "pages",         label: "website pages", noun: "page"         },

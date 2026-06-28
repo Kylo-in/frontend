@@ -190,9 +190,9 @@ export default function Overview() {
         const isPaused   = mode === "disabled";
 
         const statusCfg = isDraft
-          ? { dot: "#94A3B8", bg: "#F8FAFC", border: "#E2E8F0", badge: "#F1F5F9", badgeText: "#475569", badgeLabel: "Draft",  desc: "Not published yet. Finish setup and publish to make your chatbot accessible." }
+          ? { dot: "#94A3B8", bg: "#F8FAFC", border: "#E2E8F0", badge: "#F1F5F9", badgeText: "#475569", badgeLabel: "Draft",  desc: "Not published yet. Finish setup and publish to make your agent accessible." }
           : isLive
-            ? { dot: "#10B981", bg: "#F0FDF4", border: "#BBF7D0", badge: "#ECFDF5", badgeText: "#065F46", badgeLabel: "Live",   desc: isTraining ? "Re-training in the background — widget keeps answering with current data." : "Your chatbot is live and answering visitors." }
+            ? { dot: "#10B981", bg: "#F0FDF4", border: "#BBF7D0", badge: "#ECFDF5", badgeText: "#065F46", badgeLabel: "Live",   desc: isTraining ? "Re-training in the background — widget keeps answering with current data." : "Your agent is live and answering visitors." }
             : { dot: "#F59E0B", bg: "#FFFBEB", border: "#FDE68A", badge: "#FEF3C7", badgeText: "#92400E", badgeLabel: "Paused", desc: "Widget is paused. Visitors won't see the chat bubble until you republish." };
 
         const actionLabel = isDraft ? "Publish" : isLive ? "Unpublish" : "Republish";
@@ -281,7 +281,7 @@ export default function Overview() {
         <Card style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
           <div style={{ padding: "14px 18px", borderBottom: "1px solid #F1F5F9", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#0F172A" }}>Test your bot</h3>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#0F172A" }}>Test your agent</h3>
               <p style={{ margin: 0, fontSize: 12, color: "#94A3B8" }}>Send a message to see how it responds.</p>
             </div>
           </div>
@@ -349,7 +349,7 @@ export default function Overview() {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <AlertTriangle size={18} color="#DC2626" />
             <div>
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#7F1D1D" }}>Delete this chatbot</h3>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#7F1D1D" }}>Delete this agent</h3>
               <p style={{ margin: "2px 0 0", fontSize: 12, color: "#991B1B" }}>
                 Removes the assistant, its knowledge base, and all conversation history. This can't be undone.
               </p>

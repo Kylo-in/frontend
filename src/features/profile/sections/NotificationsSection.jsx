@@ -23,13 +23,13 @@ const GROUPS = [
       {
         field:        "notif_security_alerts",
         label:        "Human handoff requested",
-        description:  "When a bot escalates a conversation to you.",
+        description:  "When an agent escalates a conversation to you.",
         defaultValue: true,
       },
       {
         field:        "notif_weekly_digest",
         label:        "Knowledge gaps",
-        description:  "Weekly digest of questions your bots could not answer.",
+        description:  "Weekly digest of questions your agents could not answer.",
         defaultValue: true,
       },
     ],

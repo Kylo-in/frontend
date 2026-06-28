@@ -635,7 +635,7 @@ export default function Step2Website() {
               transition: "filter 150ms ease, transform 150ms ease",
             }}
           >
-            Build Chatbot ({selected.size} {selected.size === 1 ? "page" : "pages"})
+            Build Agent ({selected.size} {selected.size === 1 ? "page" : "pages"})
             <ArrowRight size={16} strokeWidth={2.5} />
           </button>
         )}

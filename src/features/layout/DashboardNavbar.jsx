@@ -42,7 +42,7 @@ const WS_ALERT_KEY = "kylo:ws-alert";
 // ── Breadcrumb title from current path ──────────────────────────────────────
 function useBreadcrumb() {
   const { pathname } = useLocation();
-  if (pathname.startsWith("/chatbots")) return "Chatbots";
+  if (pathname.startsWith("/chatbots")) return "Agents";
   if (pathname.includes("/analytics")) return "Analytics";
   if (pathname.includes("/conversations")) return "Conversations";
   if (pathname.includes("/sources")) return "Sources";
@@ -216,7 +216,7 @@ export default function DashboardNavbar({ sidebarOpen, setSidebarOpen }) {
         <div className="absolute left-1/2 -translate-x-1/2">
           <div className="hidden md:flex items-center gap-2 px-4 h-9 w-[420px] rounded-lg border border-[var(--hairline)] bg-[var(--surface-sunk)] text-[var(--ink-500)] text-body-small cursor-pointer hover:border-[var(--hairline-2)] hover:bg-[var(--surface)] transition">
             <IconSearch size={14} className="shrink-0 text-[var(--ink-400)]" />
-            <span className="flex-1 text-[var(--ink-400)] select-none">Search bots, conversations, settings…</span>
+            <span className="flex-1 text-[var(--ink-400)] select-none">Search agents, conversations, settings…</span>
             <kbd className="text-[11px] font-mono bg-[var(--surface)] border border-[var(--hairline)] rounded px-1.5 py-0.5 leading-none text-[var(--ink-400)]">
               ⌘K
             </kbd>

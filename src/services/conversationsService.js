@@ -39,34 +39,6 @@ export const markConversationViewed = async (conversationId) => {
   return response.data;
 };
 
-// Owner-as-agent reply path. Only valid for bots whose bot_mode is
-// 'ai_with_live_chat'; backend returns 403 otherwise.
-// Sending a reply also auto-takes-over (pauses the AI) server-side.
-export const sendAgentReply = async (conversationId, content) => {
-  const response = await kyloAPI.post(
-    `/chatbots/conversations/${conversationId}/reply/`,
-    { content },
-  );
-  return response.data;
-};
-
-// Take over the conversation: pause the AI so it stops auto-replying.
-// Returns { id, human_active, needs_human }.
-export const takeOverConversation = async (conversationId) => {
-  const response = await kyloAPI.post(
-    `/chatbots/conversations/${conversationId}/take-over/`,
-  );
-  return response.data;
-};
-
-// Hand the conversation back to the AI (resume auto-replies).
-export const handBackConversation = async (conversationId) => {
-  const response = await kyloAPI.post(
-    `/chatbots/conversations/${conversationId}/hand-back/`,
-  );
-  return response.data;
-};
-
 // Custom event the sidebar listens for to refresh its unread count
 // immediately after a viewer interaction (no need to wait for polling).
 export const CONVERSATION_VIEWED_EVENT = "kylo:conversation-viewed";

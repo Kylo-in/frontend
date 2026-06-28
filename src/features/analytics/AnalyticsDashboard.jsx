@@ -187,21 +187,21 @@ export default function AnalyticsDashboard({ preview = false }) {
         value: fmtNum(s.total_conversations), unit: "",
         spark: series.map((p) => p.total),
         delta: trendPct(series.map((p) => p.total)),
-        tip: "Total visitor conversations your bots handled in the selected period. Your own dashboard test chats are excluded.",
+        tip: "Total visitor conversations your agents handled in the selected period. Your own dashboard test chats are excluded.",
       },
       {
         icon: CheckCircle2, label: "Resolution rate", tone: GREEN,
         value: s.resolution_rate != null ? String(s.resolution_rate) : "0", unit: "%",
         spark: series.map((p) => p.resPct),
         delta: trendPct(series.map((p) => p.resPct)), deltaUnit: "pp",
-        tip: "Share of conversations the bot resolved on its own, without being handed off to a human agent.",
+        tip: "Share of conversations the agent resolved on its own, without being handed off to a human agent.",
       },
       {
         icon: Clock, label: "Avg first response", tone: BLUE,
         value: rt != null ? String(rt) : "—", unit: rt != null ? "s" : "",
         spark: series.map((p) => p.rt ?? 0),
         delta: trendPct(series.map((p) => p.rt).filter((v) => v != null)),
-        tip: "Average time the bot took to send its first reply in a conversation, in seconds.",
+        tip: "Average time the agent took to send its first reply in a conversation, in seconds.",
       },
       {
         icon: Users, label: "Human handoffs", tone: AMBER,
@@ -238,7 +238,7 @@ export default function AnalyticsDashboard({ preview = false }) {
         <div style={{ display: "flex", alignItems: "flex-start", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, color: "var(--ink-900)" }}>Analytics</h1>
-            <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ink-500)" }}>Conversation performance across all chatbots</p>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ink-500)" }}>Conversation performance across all agents</p>
           </div>
           <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <div style={{ display: "flex", background: "var(--surface)", border: "1px solid var(--hairline-2)", borderRadius: 10, padding: 3 }}>
@@ -288,7 +288,7 @@ export default function AnalyticsDashboard({ preview = false }) {
             <div style={{ display: "grid", gridTemplateColumns: "1.9fr 1fr", gap: 16, marginBottom: 16 }}>
               <Card>
                 <CardTitle title="Conversation volume" sub="Total vs auto-resolved"
-                  tip="Daily conversations over time — the total line vs. how many the bot auto-resolved without a human."
+                  tip="Daily conversations over time — the total line vs. how many the agent auto-resolved without a human."
                   right={<div style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 11, color: "var(--ink-400)" }}>Auto-resolved</div>
                     <div style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-900)" }}>{overallAuto}</div>
@@ -318,7 +318,7 @@ export default function AnalyticsDashboard({ preview = false }) {
 
               <Card>
                 <CardTitle title="Resolution rate" sub="Share auto-resolved without a human"
-                  tip="Daily percentage of conversations the bot resolved on its own, without handing off to a human." />
+                  tip="Daily percentage of conversations the agent resolved on its own, without handing off to a human." />
                 <div style={{ height: 240 }}>
                   {loading ? <Skeleton h={240} /> : (
                     <ResponsiveContainer width="100%" height="100%">
@@ -339,15 +339,15 @@ export default function AnalyticsDashboard({ preview = false }) {
             <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr)", gap: 16 }}>
               <Card pad={0}>
                 <div style={{ padding: 20 }}>
-                  <CardTitle title="Performance by chatbot" sub="Ranked by conversation volume"
-                    tip="Each bot's conversation volume, resolution and message totals, ranked by volume."
+                  <CardTitle title="Performance by agent" sub="Ranked by conversation volume"
+                    tip="Each agent's conversation volume, resolution and message totals, ranked by volume."
                     right={<a href="/chatbots" style={linkBtn}>Manage <ArrowRight size={14} /></a>} />
                 </div>
                 <div style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse" }}>
                     <thead>
                       <tr style={{ borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)" }}>
-                        {["Chatbot", "Conversations", "Resolution", "Resolved", "Messages"].map((h, i) => (
+                        {["Agent", "Conversations", "Resolution", "Resolved", "Messages"].map((h, i) => (
                           <th key={h} style={{ textAlign: i === 0 ? "left" : "center", padding: "10px 16px", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5, color: "var(--ink-400)", textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
                         ))}
                       </tr>
@@ -360,7 +360,7 @@ export default function AnalyticsDashboard({ preview = false }) {
                           </tr>
                         ))
                       ) : bots.length === 0 ? (
-                        <tr><td colSpan={5} style={{ padding: "28px 16px", textAlign: "center", fontSize: 13, color: "var(--ink-400)" }}>No chatbot activity in this period.</td></tr>
+                        <tr><td colSpan={5} style={{ padding: "28px 16px", textAlign: "center", fontSize: 13, color: "var(--ink-400)" }}>No agent activity in this period.</td></tr>
                       ) : (
                         bots.map((b, i) => {
                           const total = b.total || 0;
@@ -387,8 +387,8 @@ export default function AnalyticsDashboard({ preview = false }) {
               </Card>
 
               <Card>
-                <CardTitle title="Top questions" sub="Most asked across all bots"
-                  tip="The most frequently asked visitor questions across all your bots in this period." />
+                <CardTitle title="Top questions" sub="Most asked across all agents"
+                  tip="The most frequently asked visitor questions across all your agents in this period." />
                 {loading ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} h={28} />)}
@@ -597,9 +597,9 @@ const linkBtn = {
 // ── Empty / first-run state ──────────────────────────────────────────────────
 
 const EMPTY_FEATURES = [
-  { icon: MessageSquare, title: "Volume & resolution", body: "Track how many chats your bots handle and auto-resolve." },
-  { icon: Globe,         title: "Per-bot breakdown",   body: "Compare conversation volume and resolution across bots." },
-  { icon: Sparkles,      title: "Top questions",       body: "Surface what your customers ask most across all bots." },
+  { icon: MessageSquare, title: "Volume & resolution", body: "Track how many chats your agents handle and auto-resolve." },
+  { icon: Globe,         title: "Per-agent breakdown", body: "Compare conversation volume and resolution across agents." },
+  { icon: Sparkles,      title: "Top questions",       body: "Surface what your customers ask most across all agents." },
 ];
 
 export function AnalyticsEmpty() {
@@ -608,7 +608,7 @@ export function AnalyticsEmpty() {
       <div style={{ maxWidth: 1280, margin: "0 auto", padding: "24px 28px 48px" }}>
         <div style={{ marginBottom: 20 }}>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, color: "var(--ink-900)" }}>Analytics</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ink-500)" }}>Conversation performance across all chatbots</p>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ink-500)" }}>Conversation performance across all agents</p>
         </div>
 
         {/* hero card with faint bar illustration */}
@@ -622,11 +622,11 @@ export function AnalyticsEmpty() {
             </div>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "var(--ink-900)" }}>No analytics yet</h2>
             <p style={{ margin: "10px 0 22px", fontSize: 13.5, lineHeight: 1.6, color: "var(--ink-500)" }}>
-              Once your first chatbot goes live and starts handling conversations, you'll see volume, resolution rate and your top questions here.
+              Once your first agent goes live and starts handling conversations, you'll see volume, resolution rate and your top questions here.
             </p>
             <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-              <a href="/chatbots/new" style={{ ...pillBtn, background: "var(--accent)", color: "#fff", border: "none", padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><Plus size={15} /> Create your first bot</a>
-              <a href="/chatbots" style={{ ...pillBtn, padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><BookOpen size={15} /> View your bots</a>
+              <a href="/chatbots/new" style={{ ...pillBtn, background: "var(--accent)", color: "#fff", border: "none", padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><Plus size={15} /> Create your first agent</a>
+              <a href="/chatbots" style={{ ...pillBtn, padding: "10px 16px", fontSize: 13, textDecoration: "none" }}><BookOpen size={15} /> View your agents</a>
             </div>
           </div>
 

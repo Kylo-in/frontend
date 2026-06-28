@@ -132,7 +132,7 @@ export default function CreateChatbotLayout() {
           { id: 1, name: "Knowledge",  icon: Layers,   route: "website"  },
           { id: 2, name: "Deploy",     icon: Rocket,   route: "embed"    },
           { id: 3, name: "Behaviour",  icon: Cpu,      route: "behavior",  postLaunch: true },
-          { id: 4, name: "Skills",     icon: Sparkles, route: "skills",    postLaunch: true, comingSoon: true },
+          { id: 4, name: "Skills",     icon: Sparkles, route: "skills",    postLaunch: true },
           { id: 5, name: "Flows",      icon: GitBranch,route: "flows",     postLaunch: true, comingSoon: true },
           { id: 6, name: "Appearance", icon: Palette,  route: "customize", postLaunch: true },
         ];
@@ -146,7 +146,7 @@ export default function CreateChatbotLayout() {
       const grouped = [
         { name: "Behaviour",  icon: Cpu,       route: "behavior", group: "Agent"     },
         { name: "Knowledge",  icon: Layers,    route: "sources",  group: "Knowledge" },
-        { name: "Skills",     icon: Sparkles,  route: "skills",   group: "Abilities", comingSoon: true },
+        { name: "Skills",     icon: Sparkles,  route: "skills",   group: "Abilities" },
         { name: "Appearance", icon: Palette,   route: "customize",group: "Widget"    },
         { name: "Deploy",     icon: Rocket,    route: "embed",    group: "Widget"    },
         { name: "Flows",      icon: GitBranch, route: "flows",    group: "Advanced",  comingSoon: true },
@@ -525,7 +525,7 @@ export default function CreateChatbotLayout() {
                   className="preview-btn"
                   onClick={handlePreviewBot}
                   disabled={!chatbotId}
-                  title={chatbotId ? "Jump to Appearance with the live preview expanded" : "Save the bot first to preview"}
+                  title={chatbotId ? "Jump to Appearance with the live preview expanded" : "Save the agent first to preview"}
                   style={{
                     width: "100%", padding: "7px 0", borderRadius: 8,
                     border: `1.5px solid ${primary[200]}`,
@@ -538,7 +538,7 @@ export default function CreateChatbotLayout() {
                     marginBottom: 6, transition: "background-color 150ms ease",
                   }}
                 >
-                  <Eye size={13} /> Preview Bot
+                  <Eye size={13} /> Preview Agent
                 </button>
                 <div style={{ display: "flex", gap: 5, marginBottom: 6 }}>
                   {[[Settings, "Settings"], [HelpCircle, "Support"]].map(([Icon, label]) => (

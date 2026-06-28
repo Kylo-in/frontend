@@ -77,7 +77,7 @@ export default function AuthLayout() {
                 live in an afternoon.
               </h2>
               <p className="mt-5 text-[15px] leading-relaxed text-neutral-400 max-w-md">
-                Train a chatbot on your website and docs, deploy to your site or
+                Train an AI agent on your website and docs, deploy to your site or
                 WhatsApp, and hand off to a human the moment it matters. INR
                 pricing, GST invoices, Razorpay checkout.
               </p>

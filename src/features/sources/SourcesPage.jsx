@@ -376,7 +376,7 @@ function AddSourceModal({ onClose, onCreated, chatbotId, defaultTab = "website",
           {docsLocked ? (
             <LockedFeaturePanel
               title="Document uploads are a paid feature"
-              blurb="Upgrade to feed your bot PDFs, Word docs, and text files — indexed automatically for instant, grounded answers."
+              blurb="Upgrade to feed your agent PDFs, Word docs, and text files — indexed automatically for instant, grounded answers."
               onUpgrade={onUpgrade}
               onClose={onClose}
             />
@@ -396,7 +396,7 @@ function AddSourceModal({ onClose, onCreated, chatbotId, defaultTab = "website",
           {docsLocked ? (
             <LockedFeaturePanel
               title="Pasting text is a paid feature"
-              blurb="Upgrade to paste FAQs, policies, and notes straight into your bot's knowledge base — no file needed."
+              blurb="Upgrade to paste FAQs, policies, and notes straight into your agent's knowledge base — no file needed."
               onUpgrade={onUpgrade}
               onClose={onClose}
             />
@@ -1211,7 +1211,7 @@ function DocumentTab({ chatbotId, onCreated, onClose, onBusyChange }) {
         {/* Live ingest progress (extracting → chunking → embedding) */}
         {phase === "indexing" && (
           <ProgressRow
-            label="Indexing for this bot"
+            label="Indexing for this agent"
             pct={indexProgress}
             hint={indexMsg || "Extracting text, chunking, and embedding…"}
           />
@@ -1223,7 +1223,7 @@ function DocumentTab({ chatbotId, onCreated, onClose, onBusyChange }) {
             background: "var(--green-50)", color: "var(--green)",
             fontSize: 12.5, display: "flex", alignItems: "center", gap: 8,
           }}>
-            <CheckCircle2 size={14} /> Indexed. Your bot can answer from this document now.
+            <CheckCircle2 size={14} /> Indexed. Your agent can answer from this document now.
           </div>
         )}
 
@@ -1378,7 +1378,7 @@ function TextTab({ chatbotId, onCreated, onClose, onBusyChange }) {
               <textarea
                 value={content}
                 onChange={e => setContent(e.target.value)}
-                placeholder="Paste or type the content your bot should know — an FAQ, a policy, product notes…"
+                placeholder="Paste or type the content your agent should know — an FAQ, a policy, product notes…"
                 rows={10}
                 style={{ ...inputStyle, resize: "vertical", minHeight: 160, lineHeight: 1.5, fontFamily: "inherit" }}
               />
@@ -1392,7 +1392,7 @@ function TextTab({ chatbotId, onCreated, onClose, onBusyChange }) {
 
         {phase === "indexing" && (
           <ProgressRow
-            label="Indexing for this bot"
+            label="Indexing for this agent"
             pct={indexProgress}
             hint={indexMsg || "Chunking and embedding your text…"}
           />
@@ -1404,7 +1404,7 @@ function TextTab({ chatbotId, onCreated, onClose, onBusyChange }) {
             background: "var(--green-50)", color: "var(--green)",
             fontSize: 12.5, display: "flex", alignItems: "center", gap: 8,
           }}>
-            <CheckCircle2 size={14} /> Indexed. Your bot can answer from this text now.
+            <CheckCircle2 size={14} /> Indexed. Your agent can answer from this text now.
           </div>
         )}
 
@@ -1848,7 +1848,7 @@ const PROCESSING_POLL_MAX_HITS = 200;            // 200 polls / ~17 min wall
 export default function SourcesPage() {
   const ctx = useContext(ChatbotContext) || {};
   const chatbotId   = ctx.chatbotId;
-  const chatbotName = ctx.chatbotName || "this bot";
+  const chatbotName = ctx.chatbotName || "this agent";
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [showModal,  setShowModal]  = useState(false);
@@ -2013,7 +2013,7 @@ export default function SourcesPage() {
   if (!chatbotId) {
     return (
       <div style={{ padding: 48, textAlign: "center", color: "var(--ink-500)", fontSize: 13 }}>
-        Open a chatbot to manage its knowledge sources.
+        Open an agent to manage its knowledge sources.
       </div>
     );
   }

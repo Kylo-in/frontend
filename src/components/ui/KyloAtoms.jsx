@@ -147,7 +147,7 @@ export function enrichBot(bot, idx) {
       ? new Date(bot.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
       : "—",
     channels:  bot.channels || [],
-    descr:     bot.description || "AI-powered chatbot",
+    descr:     bot.description || "AI-powered agent",
     // Human-readable category from the linked template (e.g. "real_estate").
     // Displayed with CSS capitalize; underscores/hyphens → spaces.
     type:      (bot.template?.category || "").replace(/[_-]+/g, " ").trim(),

@@ -8,14 +8,14 @@ export default function UpgradeModal({ tokens, limit, reason = "chatbot", onClos
 
   const messages = {
     chatbot: {
-      title: "Chatbot Limit Reached",
+      title: "Agent Limit Reached",
       body: limit
-        ? `You've used all ${limit} chatbots on your current plan.`
-        : "You've reached your chatbot limit on your current plan.",
+        ? `You've used all ${limit} agents on your current plan.`
+        : "You've reached your agent limit on your current plan.",
     },
     trial_expired: {
       title: "Trial Ended",
-      body: "Your 7-day trial has ended. Choose a plan to continue creating and editing chatbots.",
+      body: "Your 7-day trial has ended. Choose a plan to continue creating and editing agents.",
     },
     messages: {
       title: "Message Limit Reached",
@@ -23,7 +23,7 @@ export default function UpgradeModal({ tokens, limit, reason = "chatbot", onClos
     },
     documents: {
       title: "Unlock document & text sources",
-      body: "Uploading documents and pasting text aren't included on the free plan. Upgrade to feed your bot files, FAQs, and custom knowledge.",
+      body: "Uploading documents and pasting text aren't included on the free plan. Upgrade to feed your agent files, FAQs, and custom knowledge.",
     },
   };
 

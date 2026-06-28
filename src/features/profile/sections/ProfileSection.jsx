@@ -384,7 +384,7 @@ function DeleteConfirmModal({ onCancel, onConfirm, busy, email }) {
         <div className="px-6 pt-5 pb-3 border-b border-[var(--hairline)]">
           <h3 className="m-0 text-[16px] font-bold text-[var(--red)]">Delete account</h3>
           <p className="text-[13px] text-[var(--ink-500)] leading-relaxed mt-1">
-            This permanently removes your account, all chatbots, conversations and invoices.
+            This permanently removes your account, all agents, conversations and invoices.
             Type your email to confirm.
           </p>
         </div>

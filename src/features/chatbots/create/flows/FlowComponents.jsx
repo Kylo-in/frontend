@@ -273,9 +273,9 @@ export function ConfigPanel({ node, webhooks, onUpdateNode, onAddWebhook, onDele
         {/* Text */}
         {["message", "lead", "end", "api_call", "input_collect"].includes(node.type) && (
           <div style={{ marginBottom: 14 }}>
-            <label style={lS}>{node.type === "input_collect" ? "Bot Question" : "Bot Message"}</label>
+            <label style={lS}>{node.type === "input_collect" ? "Agent Question" : "Agent Message"}</label>
             <textarea value={node.data.text ?? ""} onChange={e => upd("text", e.target.value)} rows={3}
-              placeholder="What the bot will say…"
+              placeholder="What the agent will say…"
               style={{ ...iS, resize: "vertical", fontFamily: "inherit", lineHeight: 1.5 }} />
             <div style={{ fontSize: 10, color: "#CBD5E1", marginTop: 3 }}>Use {"{{variable}}"} to insert slot values</div>
           </div>
