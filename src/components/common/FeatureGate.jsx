@@ -11,7 +11,7 @@
 
 import React, { lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock, Sparkles, Check, ArrowRight, BarChart3, Inbox } from "lucide-react";
+import { Lock, Sparkles, Check, ArrowRight, BarChart3, Inbox, UserPlus } from "lucide-react";
 import { useSubscription } from "@/context/SubscriptionContext";
 
 // The locked teaser renders the REAL feature page in `preview` mode — same
@@ -20,11 +20,13 @@ import { useSubscription } from "@/context/SubscriptionContext";
 // the inbox) stay out of the main bundle and only load when actually gated.
 const AnalyticsDashboard = lazy(() => import("@/features/analytics/AnalyticsDashboard"));
 const ConversationsInbox = lazy(() => import("@/features/conversations/ConversationsInbox"));
+const LeadsDashboard     = lazy(() => import("@/features/leads/LeadsDashboard"));
 
 // Feature → (real preview component, header icon).
 const PREVIEWS = {
   analytics:     { Preview: AnalyticsDashboard, Icon: BarChart3 },
   conversations: { Preview: ConversationsInbox, Icon: Inbox },
+  leads:         { Preview: LeadsDashboard,     Icon: UserPlus },
 };
 
 export default function FeatureGate({ feature, title, blurb, perks = [], children }) {

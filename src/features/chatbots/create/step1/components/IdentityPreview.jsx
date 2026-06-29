@@ -88,10 +88,6 @@ export default function IdentityPreview({
                 fontSize: 13, fontWeight: 700,
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>{name}</div>
-              <div style={{ fontSize: 11, opacity: 0.85, display: "flex", alignItems: "center", gap: 5 }}>
-                <span style={{ width: 6, height: 6, borderRadius: 3, background: "#10B981", display: "inline-block" }} />
-                Online
-              </div>
             </div>
           </div>
 

@@ -16,6 +16,7 @@ import {
   IconChat, IconTrend, IconTrendDown,
   IconSparkle, IconPlus, IconMore, IconChevRight,
 } from "@/components/ui/KyloIcons";
+import { MessengerIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/BrandIcons";
 import UpgradeModal from "./components/UpgradeModal";
 import OnboardingView from "./components/OnboardingView";
 import TemplatePickerModal from "./components/TemplatePickerModal";
@@ -307,12 +308,13 @@ function GlobeIcon({ size = 14 }) {
     </svg>
   );
 }
-function WhatsAppIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.32 4.97L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 1.67c2.2 0 4.27.86 5.83 2.41a8.18 8.18 0 0 1 2.42 5.83c0 4.54-3.7 8.24-8.25 8.24a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24Zm-2.6 4.42c-.18 0-.46.07-.7.33-.24.26-.92.9-.92 2.2 0 1.3.95 2.55 1.08 2.73.13.18 1.85 2.97 4.6 4.05 2.28.9 2.74.72 3.24.67.5-.04 1.6-.65 1.83-1.28.22-.63.22-1.17.16-1.28-.07-.11-.24-.18-.5-.31-.27-.13-1.6-.79-1.84-.88-.25-.09-.43-.13-.61.14-.18.26-.7.88-.86 1.06-.16.18-.32.2-.59.07-.27-.13-1.13-.42-2.15-1.33-.8-.71-1.33-1.58-1.49-1.85-.16-.27-.02-.41.12-.54.12-.12.27-.31.4-.47.13-.16.18-.27.27-.45.09-.18.04-.34-.02-.47-.07-.13-.6-1.45-.82-1.98-.22-.52-.44-.45-.6-.46l-.51-.01Z" />
-    </svg>
-  );
+// Channel chip glyph — real brand marks per channel, Globe for the web widget.
+function ChannelIcon({ channel, size = 15 }) {
+  const c = String(channel || "").toLowerCase();
+  if (c.includes("whats")) return <WhatsAppIcon size={size} />;
+  if (c.includes("messenger") || c.includes("facebook")) return <MessengerIcon size={size} />;
+  if (c.includes("insta")) return <InstagramIcon size={size} />;
+  return <GlobeIcon size={size} />;
 }
 
 // ─────────────────────────────────────────────────────────
@@ -616,7 +618,7 @@ function DashBotCard({ bot, onOpen, onDelete }) {
       <div className="dcard-chips">
         {channels.slice(0, 3).map((ch, i) => (
           <span className="chan-ico" key={i} title={ch}>
-            {String(ch).toLowerCase().includes("whats") ? <WhatsAppIcon size={14} /> : <GlobeIcon size={14} />}
+            <ChannelIcon channel={ch} size={15} />
           </span>
         ))}
         {bot.model && <span className="model-badge">{bot.model}</span>}

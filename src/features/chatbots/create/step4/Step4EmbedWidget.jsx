@@ -28,7 +28,7 @@ import { TabHeader, TabBody } from "../../_shared";
 import { Button, Toggle } from "../../_shared/forms";
 
 // ── Facebook JS SDK loader + login ─────────────────────────────────────────
-const FB_SCOPE = "pages_show_list,pages_messaging,pages_manage_metadata,instagram_basic,instagram_manage_messages";
+const FB_SCOPE = "pages_show_list,pages_messaging,pages_manage_metadata,business_management,instagram_basic,instagram_manage_messages";
 let _fbReady = null;
 
 function loadFb(appId, version) {

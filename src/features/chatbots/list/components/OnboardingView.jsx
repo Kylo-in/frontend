@@ -255,10 +255,6 @@ function HeroChatPreview() {
         <div className="onboard-widget-avatar">SD</div>
         <div className="onboard-widget-meta">
           <div className="onboard-widget-name">Sunrise Dental</div>
-          <div className="onboard-widget-status">
-            <span className="onboard-widget-dot" />
-            Online · replies instantly
-          </div>
         </div>
         <button className="onboard-widget-close" aria-hidden tabIndex={-1}>
           <X size={14} />
@@ -640,19 +636,6 @@ function OnboardStyles() {
         font-weight: 700;
         letter-spacing: -0.01em;
         color: #fff;
-      }
-      .onboard-widget-status {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 11px;
-        color: rgba(255,255,255,0.55);
-        margin-top: 2px;
-      }
-      .onboard-widget-dot {
-        width: 6px; height: 6px; border-radius: 50%;
-        background: #22C55E;
-        box-shadow: 0 0 0 3px rgba(34,197,94,0.18);
       }
       .onboard-widget-close {
         width: 24px; height: 24px;

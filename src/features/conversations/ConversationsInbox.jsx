@@ -20,10 +20,11 @@ import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
   Search, Globe, Sparkles, Trash2,
   Mail, User as UserIcon, Bot, Clock, CornerUpRight,
-  MessageSquare, Plus, Code2, RefreshCw, AlertTriangle, Link2,
+  MessageSquare, Plus, Code2, RefreshCw, AlertTriangle, Link2, ChevronDown,
 } from "lucide-react";
 import { fetchChatbots } from "../../services/chatbotService";
 import MarkdownText from "../../components/ui/MarkdownText";
+import { MessengerIcon, InstagramIcon } from "../../components/ui/BrandIcons";
 import {
   listConversationsForBot, listConversationMessages,
   deleteConversation, markConversationViewed, notifyConversationViewed,
@@ -73,6 +74,7 @@ function toView(conv, bot) {
     botId: bot?.id || conv.chatbot,
     botName: bot?.name || bot?.display_name || "Agent",
     name,
+    source: conv.source || "widget",
     bucket, tag, tagTone,
     isActive: conv.is_active,
     needsHuman: conv.needs_human,
@@ -92,7 +94,6 @@ function toView(conv, bot) {
       .map((m) => ({
         id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at),
         rating: m.rating || null, ratingComment: m.rating_comment || "",
-        modelUsed: m.model_used || null, modelTier: m.model_tier || null,
       })),
   };
 }
@@ -186,7 +187,22 @@ function Avatar({ name, size = 36, radius = 10 }) {
   );
 }
 
-function ChannelBadge({ size = 16 }) {
+function ChannelBadge({ source = "widget", size = 16 }) {
+  // Brand marks for the messaging channels; Globe-in-accent for the web widget.
+  if (source === "messenger") {
+    return (
+      <span style={{ display: "grid", placeItems: "center", borderRadius: "50%", border: "2px solid var(--surface)", boxSizing: "content-box", background: "var(--surface)" }}>
+        <MessengerIcon size={size} />
+      </span>
+    );
+  }
+  if (source === "instagram") {
+    return (
+      <span style={{ display: "grid", placeItems: "center", borderRadius: 5, border: "2px solid var(--surface)", boxSizing: "content-box", background: "var(--surface)" }}>
+        <InstagramIcon size={size} />
+      </span>
+    );
+  }
   return (
     <div style={{
       width: size, height: size, borderRadius: "50%", background: "var(--accent)",
@@ -214,6 +230,7 @@ export default function ConversationsInbox({ preview = false }) {
   const [{ loading, error, conversations }, setState] = useInbox(reloadKey, preview);
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("all");   // all | widget | messenger | instagram
   // Preselect a conversation when deep-linked (e.g. the Leads page's
   // "View conversation" → /conversations?c=<id>). The valid-selection effect
   // below keeps it selected once the list loads (or falls back if it's gone).
@@ -241,10 +258,11 @@ export default function ConversationsInbox({ preview = false }) {
       if (tab === "positive") { if (!(c.positiveCount > 0)) return false; }
       else if (tab === "negative") { if (!(c.negativeCount > 0)) return false; }
       else if (tab !== "all" && c.bucket !== tab) return false;
+      if (sourceFilter !== "all" && c.source !== sourceFilter) return false;
       if (term && !(`${c.name} ${c.preview} ${c.botName}`.toLowerCase().includes(term))) return false;
       return true;
     });
-  }, [conversations, tab, search]);
+  }, [conversations, tab, search, sourceFilter]);
 
   // Keep a valid selection as data/filter changes.
   useEffect(() => {
@@ -316,6 +334,29 @@ export default function ConversationsInbox({ preview = false }) {
                 background: "var(--surface-sunk)", fontSize: 13, color: "var(--ink-800)", outline: "none",
               }}
             />
+          </div>
+        </div>
+
+        {/* Source filter — Website / Messenger / Instagram */}
+        <div style={{ padding: "0 16px 10px" }}>
+          <div style={{ position: "relative" }}>
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              style={{
+                width: "100%", appearance: "none", WebkitAppearance: "none",
+                padding: "8px 30px 8px 12px", boxSizing: "border-box",
+                borderRadius: 10, border: "1px solid var(--hairline-2)",
+                background: "var(--surface-sunk)", fontSize: 13, fontWeight: 500,
+                color: "var(--ink-700)", cursor: "pointer", outline: "none",
+              }}
+            >
+              <option value="all">All sources</option>
+              <option value="widget">Website</option>
+              <option value="messenger">Messenger</option>
+              <option value="instagram">Instagram</option>
+            </select>
+            <ChevronDown size={14} style={{ position: "absolute", right: 11, top: "50%", transform: "translateY(-50%)", color: "var(--ink-400)", pointerEvents: "none" }} />
           </div>
         </div>
 
@@ -408,7 +449,7 @@ function ConvRow({ c, active, onClick }) {
     >
       <div style={{ position: "relative", flexShrink: 0 }}>
         <Avatar name={c.name} size={38} radius={11} />
-        <div style={{ position: "absolute", right: -3, bottom: -3 }}><ChannelBadge size={15} /></div>
+        <div style={{ position: "absolute", right: -3, bottom: -3 }}><ChannelBadge source={c.source} size={15} /></div>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -475,7 +516,6 @@ function Transcript({ c, onDeleted, preview = false }) {
           .map((m) => ({
             id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at),
             rating: m.rating || null, ratingComment: m.rating_comment || "",
-            modelUsed: m.model_used || null, modelTier: m.model_tier || null,
           }));
         if (arr.length) setMessages(arr);
       })
@@ -505,7 +545,7 @@ function Transcript({ c, onDeleted, preview = false }) {
       }}>
         <div style={{ position: "relative" }}>
           <Avatar name={c.name} size={38} radius={11} />
-          <div style={{ position: "absolute", right: -3, bottom: -3 }}><ChannelBadge size={15} /></div>
+          <div style={{ position: "absolute", right: -3, bottom: -3 }}><ChannelBadge source={c.source} size={15} /></div>
         </div>
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -547,18 +587,10 @@ function Transcript({ c, onDeleted, preview = false }) {
   );
 }
 
-const TIER_LABELS = {
-  nano: "Nano AI", standard: "Standard AI", advanced: "Advanced AI",
-  premium: "Premium AI", flagship: "Flagship AI",
-};
-
 function MessageRow({ m }) {
   const isUser = m.role === "user";
   const isAgent = m.role === "agent";
   const label = isAgent ? "You" : !isUser ? "Kylo AI" : null;
-  // AI turns only: show which model/tier produced the reply.
-  const showModel = !isUser && !isAgent && m.modelUsed;
-  const tierLabel = m.modelTier ? (TIER_LABELS[m.modelTier] || m.modelTier) : null;
 
   const bubble = isUser
     ? { background: "var(--accent)", color: "#fff" }
@@ -587,19 +619,6 @@ function MessageRow({ m }) {
         )}
         {m.rating === "down" && (
           <span title="Visitor rated this not helpful" style={{ fontSize: 11, fontWeight: 700, color: "var(--red, #dc2626)" }}>👎</span>
-        )}
-        {showModel && (
-          <span
-            title={`Model: ${m.modelUsed}${tierLabel ? ` · ${tierLabel}` : ""}`}
-            style={{
-              fontSize: 9.5, fontWeight: 600, color: "var(--ink-500)",
-              background: "var(--surface-sunk)", border: "1px solid var(--hairline)",
-              borderRadius: 5, padding: "1px 6px", display: "inline-flex", alignItems: "center", gap: 4,
-            }}
-          >
-            <Sparkles size={9} />
-            {m.modelUsed}{tierLabel ? ` · ${tierLabel}` : ""}
-          </span>
         )}
       </div>
       {m.rating === "down" && m.ratingComment && (

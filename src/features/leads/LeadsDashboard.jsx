@@ -291,14 +291,39 @@ function RowSkeleton() {
   );
 }
 
+// ── sample data for the locked (paywalled) preview ───────────────────────────
+// Rendered ONLY behind FeatureGate's blur when <LeadsDashboard preview /> is
+// shown to an ungated plan — purely illustrative, never any API call.
+const _now = Date.now();
+const _iso = (ms) => new Date(_now - ms).toISOString();
+const _MIN = 60000, _HR = 3600000, _DAY = 86400000;
+
+const SAMPLE_STATS = {
+  total: 1248, total_delta_pct: 12,
+  this_month: 327, month_delta_pct: 18,
+  this_week: 86, week_delta_pct: 7,
+  top_source: { label: "Website", pct: 54 },
+  agents: [],
+};
+
+const SAMPLE_LEADS = [
+  { id: "s1", name: "Aarav Mehta",  email: "aarav.mehta@acme.io",    phone: "+91 98200 11223", company: "Acme Retail", notes: "Asked about the Growth plan and onboarding timeline.", source: "widget",    sourceLabel: "Website widget", sources: ["widget", "messenger"], captureCount: 3, lastSeen: _iso(18 * _MIN), touchpoints: [], agent: "Sales Assistant", agentId: "a1", capturedAt: _iso(18 * _MIN), conversationId: null },
+  { id: "s2", name: "Priya Nair",   email: "priya@brightlabs.co",     phone: "+91 90040 55667", company: "Bright Labs", notes: "Wants a demo for her team.", source: "instagram", sourceLabel: "Instagram DM", sources: ["instagram"], captureCount: 1, lastSeen: _iso(2 * _HR), touchpoints: [], agent: "Support Bot", agentId: "a2", capturedAt: _iso(2 * _HR), conversationId: null },
+  { id: "s3", name: "Daniel Cooper", email: "d.cooper@northwind.com", phone: "", company: "Northwind", notes: "", source: "messenger", sourceLabel: "Messenger", sources: ["messenger"], captureCount: 2, lastSeen: _iso(6 * _HR), touchpoints: [], agent: "Sales Assistant", agentId: "a1", capturedAt: _iso(6 * _HR), conversationId: null },
+  { id: "s4", name: "Sofia Rossi",  email: "sofia.rossi@gmail.com",   phone: "+39 333 778 9921", company: "", notes: "Pricing for 5 seats.", source: "widget", sourceLabel: "Website widget", sources: ["widget"], captureCount: 1, lastSeen: _iso(1 * _DAY), touchpoints: [], agent: "Support Bot", agentId: "a2", capturedAt: _iso(1 * _DAY), conversationId: null },
+  { id: "s5", name: "Marcus Lee",   email: "marcus@foundryhq.com",    phone: "+1 415 555 0148", company: "Foundry HQ", notes: "Integration questions.", source: "widget", sourceLabel: "Website widget", sources: ["widget", "instagram"], captureCount: 4, lastSeen: _iso(2 * _DAY), touchpoints: [], agent: "Sales Assistant", agentId: "a1", capturedAt: _iso(2 * _DAY), conversationId: null },
+  { id: "s6", name: "Hana Suzuki",  email: "hana.suzuki@kk.jp",       phone: "", company: "KK Trading", notes: "", source: "instagram", sourceLabel: "Instagram DM", sources: ["instagram"], captureCount: 1, lastSeen: _iso(3 * _DAY), touchpoints: [], agent: "Support Bot", agentId: "a2", capturedAt: _iso(3 * _DAY), conversationId: null },
+];
+
 // ── main ─────────────────────────────────────────────────────────────────────
 
-export default function LeadsDashboard() {
-  // data
-  const [leads, setLeads] = useState([]);
-  const [count, setCount] = useState(0);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+export default function LeadsDashboard({ preview = false }) {
+  // data — seeded with illustrative sample data in the locked preview so the
+  // teaser behind the paywall blur looks like a real, populated page.
+  const [leads, setLeads] = useState(preview ? SAMPLE_LEADS : []);
+  const [count, setCount] = useState(preview ? SAMPLE_LEADS.length : 0);
+  const [stats, setStats] = useState(preview ? SAMPLE_STATS : null);
+  const [loading, setLoading] = useState(!preview);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -332,6 +357,7 @@ export default function LeadsDashboard() {
 
   // Fetch the (server-filtered) list whenever filters change.
   useEffect(() => {
+    if (preview) return;            // locked preview: sample data only, no API
     let cancelled = false;
     setLoading(true);
     setError(false);
@@ -349,16 +375,17 @@ export default function LeadsDashboard() {
         setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [params, reloadKey]);
+  }, [params, reloadKey, preview]);
 
   // Headline stats (independent of the table filters).
   useEffect(() => {
+    if (preview) return;            // locked preview: sample stats only, no API
     let cancelled = false;
     fetchLeadStats()
       .then((d) => { if (!cancelled) setStats(d); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [reloadKey]);
+  }, [reloadKey, preview]);
 
   const agentOptions = useMemo(() => ([
     { value: "all", label: "All agents" },
@@ -437,7 +464,7 @@ export default function LeadsDashboard() {
             <RefreshCw size={14} style={loading ? { animation: "leadSpin 0.8s linear infinite" } : undefined} />
           </button>
 
-          <button className="lead-btn primary" onClick={() => downloadLeadsCsv(params)} disabled={!leads.length}>
+          <button className="lead-btn primary" onClick={() => { if (!preview) downloadLeadsCsv(params); }} disabled={!leads.length}>
             <Download size={14} />
             Export CSV
           </button>

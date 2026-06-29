@@ -160,9 +160,9 @@ export default function App() {
                     <Route path="team"           element={<ErrorBoundary><Team /></ErrorBoundary>} />
                     <Route path="chatbots"       element={<ErrorBoundary><Chatbots /></ErrorBoundary>} />
                     <Route path="conversations"  element={<ErrorBoundary><FeatureGate feature="conversations" title="Conversations is a paid feature" blurb="See and handle every visitor chat across your agents in one inbox. Upgrade to unlock the conversation inbox." perks={["Unified inbox across all agents", "Live takeover & agent replies", "Ratings and filters"]}><Conversations /></FeatureGate></ErrorBoundary>} />
-                    {/* Leads — the ROI surface. Left ungated for now (no FeatureGate);
-                        wrap it like /analytics if it should become a paid feature. */}
-                    <Route path="leads"          element={<ErrorBoundary><Leads /></ErrorBoundary>} />
+                    {/* Leads — the ROI surface. Paid feature: gated like /analytics
+                        and /conversations (blurred sample preview + upgrade card). */}
+                    <Route path="leads"          element={<ErrorBoundary><FeatureGate feature="leads" title="Leads is a paid feature" blurb="Every contact your agents capture — across your website, Messenger and Instagram — with per-source attribution and CSV export. Upgrade to unlock leads." perks={["Unified lead capture across channels", "Per-source attribution & timeline", "Search, filter & CSV export"]}><Leads /></FeatureGate></ErrorBoundary>} />
                     <Route path="analytics"      element={<ErrorBoundary><FeatureGate feature="analytics" title="Analytics is a paid feature" blurb="Track volume, resolution rate and your top questions across every agent. Upgrade to unlock analytics." perks={["Volume & resolution trends", "Per-agent breakdown", "Top customer questions"]}><Analytics /></FeatureGate></ErrorBoundary>} />
                     {/* Global /sources is retired — knowledge is bot-scoped now.
                         Redirect to the bot list so the user can pick a bot. */}
