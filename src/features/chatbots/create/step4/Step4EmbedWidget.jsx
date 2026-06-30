@@ -13,6 +13,7 @@ import { useParams } from "react-router-dom";
 import { API_BASE_URL } from "@/config/api";
 import {
   Globe, Copy, Check, RotateCcw, Info, X, Code2, Settings2, Plus, Link2Off, Lock,
+  Mail, ShoppingBag, Slack, Send,
 } from "lucide-react";
 import { MessengerIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/BrandIcons";
 
@@ -62,17 +63,19 @@ const codeChip = {
   fontSize: "0.9em", fontFamily: "monospace", color: "var(--ink-700)", border: "1px solid var(--hairline)",
 };
 
+// One static loader file per token: <script src="…/embed/<token>.js" async></script>.
+// The token rides in the URL and the loader self-initialises, so every snippet is a
+// single line. Derive the API origin from the widget URL we already have.
+const embedSrc = (url, token) => {
+  let origin = "";
+  try { origin = new URL(url).origin; } catch (e) { origin = ""; }
+  return `${origin}/embed/${token}.js`;
+};
+
 const PLATFORMS = [
   { id: "html", label: "HTML",
     instructions: (<>Paste this inside your page's <code style={codeChip}>&lt;head&gt;</code> or before <code style={codeChip}>&lt;/body&gt;</code>.</>),
-    code: (url, token) => `<script>
-  (function(w,d,s,o,f,js,fjs){
-    w['KyloWidget']=o;w[o]=w[o]||function(){(w[o].q=w[o].q||[]).push(arguments)};
-    js=d.createElement(s);fjs=d.getElementsByTagName(s)[0];
-    js.id=o;js.src=f;js.async=1;fjs.parentNode.insertBefore(js,fjs);
-  }(window,document,'script','kylo','${url}'));
-  kylo('init',{ token:'${token}' });
-</script>` },
+    code: (url, token) => `<script src="${embedSrc(url, token)}" async></script>` },
   { id: "react", label: "React",
     instructions: (<>Save as a component and render it once near your app root.</>),
     code: (url, token) => `import { useEffect } from 'react';
@@ -80,8 +83,8 @@ const PLATFORMS = [
 export default function ChatWidget() {
   useEffect(() => {
     const s = document.createElement('script');
-    s.src = '${url}'; s.async = true;
-    s.onload = () => window.kylo('init', { token: '${token}' });
+    s.src = '${embedSrc(url, token)}';
+    s.async = true;
     document.body.appendChild(s);
     return () => document.body.removeChild(s);
   }, []);
@@ -92,22 +95,15 @@ export default function ChatWidget() {
     code: (url, token) => `export default {
   mounted() {
     const s = document.createElement('script');
-    s.src = '${url}'; s.async = true;
-    s.onload = () => window.kylo('init', { token: '${token}' });
+    s.src = '${embedSrc(url, token)}';
+    s.async = true;
     document.body.appendChild(s);
   }
 }` },
   { id: "wordpress", label: "WordPress",
     instructions: (<>Paste in your theme's <code style={codeChip}>footer.php</code> or the "Insert Headers and Footers" plugin.</>),
     code: (url, token) => `<!-- footer.php or "Insert Headers and Footers" -->
-<script>
-  (function(w,d,s,o,f,js,fjs){
-    w['KyloWidget']=o;w[o]=w[o]||function(){(w[o].q=w[o].q||[]).push(arguments)};
-    js=d.createElement(s);fjs=d.getElementsByTagName(s)[0];
-    js.id=o;js.src=f;js.async=1;fjs.parentNode.insertBefore(js,fjs);
-  }(window,document,'script','kylo','${url}'));
-  kylo('init',{ token:'${token}' });
-</script>` },
+<script src="${embedSrc(url, token)}" async></script>` },
 ];
 
 // ── Shared bits ───────────────────────────────────────────────────────────
@@ -212,13 +208,13 @@ function ChannelCard({ Icon, color, bg, name, sub, desc, connection, connecting,
   );
 }
 
-function WhatsAppCard() {
+function ComingSoonCard({ Icon, color, bg, name, sub }) {
   return (
     <div style={{ border: "1px dashed var(--hairline-2)", borderRadius: 16, padding: 18, display: "flex", alignItems: "center", gap: 12, opacity: 0.9 }}>
-      <IconTile Icon={WhatsAppIcon} color="#25D366" bg="rgba(37,211,102,0.10)" />
+      <IconTile Icon={Icon} color={color} bg={bg} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-900)" }}>WhatsApp</span>
-        <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--ink-500)" }}>Connect your business number</p>
+        <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-900)" }}>{name}</span>
+        <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--ink-500)" }}>{sub}</p>
       </div>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, color: "var(--ink-500)", background: "var(--surface-sunk)", border: "1px solid var(--hairline)", borderRadius: 100, padding: "5px 11px", whiteSpace: "nowrap" }}>
         <Lock size={12} /> Coming soon
@@ -261,8 +257,8 @@ function PagePickerModal({ platform, pages, busyId, onPick, onClose }) {
 
 function EmbedModal({ chatbotId, token, isEnabled, widgetJsUrl, onTokenChanged, onToggle, onClose }) {
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "5vh 16px", overflowY: "auto" }}>
-      <div style={{ width: "100%", maxWidth: 640, background: "var(--surface)", borderRadius: 16, overflow: "hidden", boxShadow: "var(--shadow-lg, 0 12px 40px rgba(0,0,0,0.25))" }}>
+    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 16px", overflowY: "auto" }}>
+      <div style={{ width: "100%", maxWidth: 640, margin: "auto", background: "var(--surface)", borderRadius: 16, overflow: "hidden", boxShadow: "var(--shadow-lg, 0 12px 40px rgba(0,0,0,0.25))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 20px", borderBottom: "1px solid var(--hairline)" }}>
           <Globe size={18} color="var(--accent)" />
           <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-900)", flex: 1 }}>Website widget</span>
@@ -470,7 +466,11 @@ export default function Step4EmbedWidget() {
                 onConnect={() => handleConnect("instagram")} onDisconnect={() => handleDisconnect(connFor("instagram"))}
               />
 
-              <WhatsAppCard />
+              <ComingSoonCard Icon={WhatsAppIcon} color="#25D366" bg="rgba(37,211,102,0.10)" name="WhatsApp" sub="Connect your business number" />
+              <ComingSoonCard Icon={ShoppingBag} color="#5E8E3E" bg="rgba(149,191,71,0.14)" name="Shopify" sub="Chat on your storefront" />
+              <ComingSoonCard Icon={Mail} color="#2563EB" bg="rgba(37,99,235,0.10)" name="Email" sub="Answer support emails" />
+              <ComingSoonCard Icon={Slack} color="#611F69" bg="rgba(97,31,105,0.10)" name="Slack" sub="Reply in your workspace" />
+              <ComingSoonCard Icon={Send} color="#229ED9" bg="rgba(34,158,217,0.10)" name="Telegram" sub="Connect your Telegram bot" />
             </div>
           </>
         )}

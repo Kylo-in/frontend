@@ -1,7 +1,7 @@
 // src/features/chatbots/create/step1/components/IdentitySidebar.jsx
 // IdentitySidebar.jsx — Live Preview + Tip + Setup Completeness
 import React from "react";
-import { Bot, ArrowRight, Info } from "lucide-react";
+import { Bot, ArrowRight, Info, Check } from "lucide-react";
 import { SectionCard, primary } from "./shared";
 import { PERSONALITIES } from "./PersonalityCard";
 
@@ -152,9 +152,7 @@ const CompletenessPanel = ({ items }) => (
           transition: "background-color 300ms ease",
         }}>
           {item.done && (
-            <svg width="8" height="8" viewBox="0 0 8 8">
-              <polyline points="1,4 3,6 7,2" stroke="#fff" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Check size={9} strokeWidth={3} color="#fff" />
           )}
         </div>
         <span style={{

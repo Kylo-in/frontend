@@ -4,36 +4,9 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSubscription } from "../../context/SubscriptionContext";
+import { Clock, Zap, X } from "lucide-react";
 
-// ── Icons ────────────────────────────────────────────────────────────────────
-function IconClock({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  );
-}
-
-function IconZap({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
-  );
-}
-
-function IconX({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
+// ── Icons come from lucide-react (Clock, Zap, X) ─────────────────────────────
 
 // ── Progress arc for days remaining ──────────────────────────────────────────
 function DayArc({ daysLeft, totalDays = 7, size = 36 }) {
@@ -123,7 +96,7 @@ export default function TrialBanner() {
             display: "grid", placeItems: "center",
             color: "#fca5a5",
           }}>
-            <IconClock size={16} />
+            <Clock size={16} />
           </div>
         )}
         <span style={{
@@ -171,7 +144,7 @@ export default function TrialBanner() {
         onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
         onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
       >
-        <IconZap size={12} />
+        <Zap size={12} />
         Upgrade Now
       </button>
 
@@ -192,7 +165,7 @@ export default function TrialBanner() {
           }}
           title="Dismiss"
         >
-          <IconX size={14} />
+          <X size={14} />
         </button>
       )}
     </div>

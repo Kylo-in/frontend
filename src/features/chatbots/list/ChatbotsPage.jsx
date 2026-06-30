@@ -17,6 +17,7 @@ import {
   IconSparkle, IconPlus, IconMore, IconChevRight,
 } from "@/components/ui/KyloIcons";
 import { MessengerIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/BrandIcons";
+import { Globe } from "lucide-react";
 import UpgradeModal from "./components/UpgradeModal";
 import OnboardingView from "./components/OnboardingView";
 import TemplatePickerModal from "./components/TemplatePickerModal";
@@ -302,11 +303,7 @@ function DeleteChatbotModal({ bot, busy, onCancel, onConfirm }) {
 // Small inline glyphs not in KyloIcons
 // ─────────────────────────────────────────────────────────
 function GlobeIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18" />
-    </svg>
-  );
+  return <Globe size={size} strokeWidth={2} />;
 }
 // Channel chip glyph — real brand marks per channel, Globe for the web widget.
 function ChannelIcon({ channel, size = 15 }) {
