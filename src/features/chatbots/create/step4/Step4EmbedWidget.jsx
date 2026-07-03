@@ -3,7 +3,7 @@
 // Deploy tab — a multi-channel hub. Each channel runs the SAME agent (behaviour
 // + knowledge). Website is the embed widget; Messenger / Instagram connect via
 // Facebook Login (gated on the Meta app being configured server-side). WhatsApp
-// is a placeholder.
+// connects with manual Cloud API credentials (Embedded Signup later).
 //
 // The full embed experience (live toggle, token, install snippet) lives in a
 // modal opened from the Website card's Manage / Snippet actions.
@@ -21,7 +21,7 @@ import {
   getEmbedConfig, regenerateEmbedToken, toggleEmbed, getChatbotById,
 } from "@/services/chatbotService";
 import {
-  getMetaAppConfig, listMetaPages, connectMetaPage, listChannels, disconnectChannel,
+  getMetaAppConfig, listMetaPages, connectMetaPage, connectWhatsApp, listChannels, disconnectChannel,
 } from "@/services/channelsService";
 import { toast } from "@/lib/toast";
 
@@ -255,6 +255,88 @@ function PagePickerModal({ platform, pages, busyId, onPick, onClose }) {
   );
 }
 
+// ── WhatsApp connect (manual credentials v1) ────────────────────────────────
+function WhatsAppConnectModal({ chatbotId, onConnected, onClose }) {
+  const [phoneNumberId, setPhoneNumberId] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [wabaId, setWabaId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const inputStyle = {
+    width: "100%", padding: "10px 12px", borderRadius: 8, fontSize: 13,
+    border: "1px solid var(--hairline)", background: "var(--surface-sunk)",
+    color: "var(--ink-900)", fontFamily: "monospace", boxSizing: "border-box",
+  };
+  const labelStyle = {
+    fontSize: 11, fontWeight: 700, color: "var(--ink-500)",
+    textTransform: "uppercase", letterSpacing: "0.06em",
+    display: "block", marginBottom: 6,
+  };
+
+  const submit = async () => {
+    if (!phoneNumberId.trim() || !accessToken.trim()) {
+      toast.error("Phone Number ID and access token are required.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await connectWhatsApp({
+        chatbotId, phoneNumberId: phoneNumberId.trim(),
+        accessToken: accessToken.trim(), wabaId: wabaId.trim(),
+      });
+      toast.success(`WhatsApp connected: ${res?.connected?.[0]?.name || "number verified"}.`);
+      if (wabaId.trim() && res?.waba_subscribed === false) {
+        toast.info("Connected, but webhook subscription failed — check the WABA ID or subscribe the app manually in the Meta dashboard.");
+      }
+      onConnected?.();
+      onClose();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Couldn't connect WhatsApp.");
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "8vh 16px", overflowY: "auto" }}>
+      <div style={{ width: "100%", maxWidth: 520, background: "var(--surface)", borderRadius: 16, overflow: "hidden", boxShadow: "var(--shadow-lg, 0 12px 40px rgba(0,0,0,0.25))" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 20px", borderBottom: "1px solid var(--hairline)" }}>
+          <WhatsAppIcon size={18} color="#25D366" />
+          <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-900)", flex: 1 }}>Connect WhatsApp</span>
+          <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-400)", padding: 2 }}><X size={20} /></button>
+        </div>
+
+        <div style={{ padding: 20 }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", marginBottom: 18, borderRadius: 10, background: "var(--surface-sunk)", border: "1px solid var(--hairline)" }}>
+            <Info size={15} color="var(--ink-400)" style={{ flexShrink: 0, marginTop: 1 }} />
+            <p style={{ margin: 0, fontSize: 12.5, color: "var(--ink-600)", lineHeight: 1.6 }}>
+              From <strong>Meta for Developers → your app → WhatsApp → API Setup</strong>, copy the
+              Phone Number ID and a permanent access token. The WhatsApp Business Account ID
+              (recommended) lets us subscribe your number's webhooks automatically. Your token is
+              stored encrypted.
+            </p>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>Phone Number ID *</label>
+            <input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} placeholder="e.g. 123456789012345" style={inputStyle} />
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>Access token *</label>
+            <input value={accessToken} onChange={(e) => setAccessToken(e.target.value)} placeholder="EAAG…" type="password" style={inputStyle} />
+          </div>
+          <div style={{ marginBottom: 20 }}>
+            <label style={labelStyle}>WhatsApp Business Account ID (recommended)</label>
+            <input value={wabaId} onChange={(e) => setWabaId(e.target.value)} placeholder="e.g. 987654321098765" style={inputStyle} />
+          </div>
+
+          <Button variant="primary" leftIcon={Plus} loading={busy} onClick={submit} style={{ width: "100%", justifyContent: "center" }}>
+            {busy ? "Verifying with Meta…" : "Verify & connect"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EmbedModal({ chatbotId, token, isEnabled, widgetJsUrl, onTokenChanged, onToggle, onClose }) {
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 16px", overflowY: "auto" }}>
@@ -370,6 +452,7 @@ export default function Step4EmbedWidget() {
   const [connecting, setConnecting] = useState(null);   // platform being connected
   const [picker, setPicker] = useState(null);           // { platform, pages }
   const [pickBusy, setPickBusy] = useState(null);
+  const [waModalOpen, setWaModalOpen] = useState(false);
 
   const widgetJsUrl = `${API_BASE_URL}/chatbots/widget/v1/widget.js`;
 
@@ -466,7 +549,20 @@ export default function Step4EmbedWidget() {
                 onConnect={() => handleConnect("instagram")} onDisconnect={() => handleDisconnect(connFor("instagram"))}
               />
 
-              <ComingSoonCard Icon={WhatsAppIcon} color="#25D366" bg="rgba(37,211,102,0.10)" name="WhatsApp" sub="Connect your business number" />
+              <ChannelCard
+                Icon={WhatsAppIcon} color="#25D366" bg="rgba(37,211,102,0.10)"
+                name="WhatsApp" sub="Business number"
+                desc="Answer WhatsApp messages automatically — the visitor's verified phone number is captured with every lead."
+                connection={connFor("whatsapp")} connecting={false}
+                onConnect={() => {
+                  if (!appConfig?.configured) {
+                    toast.info("Connect your Meta app first — set META_APP_ID / META_APP_SECRET in the backend .env (see META_SETUP.md).");
+                    return;
+                  }
+                  setWaModalOpen(true);
+                }}
+                onDisconnect={() => handleDisconnect(connFor("whatsapp"))}
+              />
               <ComingSoonCard Icon={ShoppingBag} color="#5E8E3E" bg="rgba(149,191,71,0.14)" name="Shopify" sub="Chat on your storefront" />
               <ComingSoonCard Icon={Mail} color="#2563EB" bg="rgba(37,99,235,0.10)" name="Email" sub="Answer support emails" />
               <ComingSoonCard Icon={Slack} color="#611F69" bg="rgba(97,31,105,0.10)" name="Slack" sub="Reply in your workspace" />
@@ -482,6 +578,10 @@ export default function Step4EmbedWidget() {
 
       {picker && (
         <PagePickerModal platform={picker.platform} pages={picker.pages} busyId={pickBusy} onPick={handlePick} onClose={() => setPicker(null)} />
+      )}
+
+      {waModalOpen && (
+        <WhatsAppConnectModal chatbotId={chatbotId} onConnected={refetchChannels} onClose={() => setWaModalOpen(false)} />
       )}
     </>
   );

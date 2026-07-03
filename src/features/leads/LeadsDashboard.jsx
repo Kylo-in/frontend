@@ -15,7 +15,7 @@ import {
   UserPlus, Plus, Code2, X, MessageSquare, ArrowUpRight,
   RefreshCw, AlertTriangle,
 } from "lucide-react";
-import { MessengerIcon, InstagramIcon } from "../../components/ui/BrandIcons";
+import { MessengerIcon, InstagramIcon, WhatsAppIcon } from "../../components/ui/BrandIcons";
 import { fetchLeads, fetchLeadStats, downloadLeadsCsv } from "../../services/leadsService";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -66,6 +66,7 @@ const SOURCE_META = {
   widget:    { label: "Website",   long: "Website widget", Icon: Globe,         color: "#0a63d6", neutral: true },
   messenger: { label: "Messenger", long: "Messenger",      Icon: MessengerIcon, color: "#0084ff" },
   instagram: { label: "Instagram", long: "Instagram DM",   Icon: InstagramIcon, color: "#e1306c" },
+  whatsapp:  { label: "WhatsApp",  long: "WhatsApp",       Icon: WhatsAppIcon,  color: "#25D366" },
   api:       { label: "API",       long: "API",            Icon: Globe,         color: "#0a63d6", neutral: true },
 };
 
@@ -416,7 +417,7 @@ export default function LeadsDashboard({ preview = false }) {
         {/* Header */}
         <div className="leads-head">
           <h1>Leads</h1>
-          <p>Every contact your agents have captured — across the website widget, Messenger and Instagram.</p>
+          <p>Every contact your agents have captured — across the website widget, WhatsApp, Messenger and Instagram.</p>
         </div>
 
         {/* Stat cards */}
@@ -440,6 +441,7 @@ export default function LeadsDashboard({ preview = false }) {
           <Select value={source} onChange={setSource} options={[
             { value: "all", label: "All sources" },
             { value: "widget", label: "Website" },
+            { value: "whatsapp", label: "WhatsApp" },
             { value: "messenger", label: "Messenger" },
             { value: "instagram", label: "Instagram" },
           ]} />
@@ -641,7 +643,7 @@ export function LeadsEmpty() {
           </div>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "var(--ink-900)" }}>No leads yet</h2>
           <p style={{ margin: "10px 0 22px", fontSize: 13.5, lineHeight: 1.6, color: "var(--ink-500)" }}>
-            When your agent captures a visitor's contact details — on your website, Messenger or Instagram — every lead lands here, attributed to its source.
+            When your agent captures a visitor's contact details — on your website, WhatsApp, Messenger or Instagram — every lead lands here, attributed to its source.
           </p>
           <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
             <a href="/chatbots" style={primaryBtn}><Plus size={15} /> Create an agent</a>

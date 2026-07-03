@@ -1,5 +1,5 @@
 // src/services/channelsService.js
-// Meta (Messenger + Instagram) channel connect + management.
+// Meta (Messenger + Instagram + WhatsApp) channel connect + management.
 import kyloAPI from "./apiClient";
 
 // Is the Meta app configured server-side? Returns { configured, app_id, graph_version }.
@@ -18,6 +18,18 @@ export const listMetaPages = async (userAccessToken) => {
 export const connectMetaPage = async ({ chatbotId, pageId, platforms }) => {
   const r = await kyloAPI.post("/chatbots/channels/meta/connect/", {
     chatbot_id: chatbotId, page_id: pageId, platforms,
+  });
+  return r.data;
+};
+
+// Connect a WhatsApp Business number (manual credentials v1).
+// Returns { connected: [...], waba_subscribed } or throws with the API error.
+export const connectWhatsApp = async ({ chatbotId, phoneNumberId, accessToken, wabaId }) => {
+  const r = await kyloAPI.post("/chatbots/channels/whatsapp/connect/", {
+    chatbot_id: chatbotId,
+    phone_number_id: phoneNumberId,
+    access_token: accessToken,
+    waba_id: wabaId || "",
   });
   return r.data;
 };

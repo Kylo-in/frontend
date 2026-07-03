@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { fetchChatbots } from "../../services/chatbotService";
 import MarkdownText from "../../components/ui/MarkdownText";
-import { MessengerIcon, InstagramIcon } from "../../components/ui/BrandIcons";
+import { MessengerIcon, InstagramIcon, WhatsAppIcon } from "../../components/ui/BrandIcons";
 import {
   listConversationsForBot, listConversationMessages,
   deleteConversation, markConversationViewed, notifyConversationViewed,
@@ -203,6 +203,13 @@ function ChannelBadge({ source = "widget", size = 16 }) {
       </span>
     );
   }
+  if (source === "whatsapp") {
+    return (
+      <span style={{ display: "grid", placeItems: "center", borderRadius: "50%", border: "2px solid var(--surface)", boxSizing: "content-box", background: "var(--surface)" }}>
+        <WhatsAppIcon size={size} />
+      </span>
+    );
+  }
   return (
     <div style={{
       width: size, height: size, borderRadius: "50%", background: "var(--accent)",
@@ -353,6 +360,7 @@ export default function ConversationsInbox({ preview = false }) {
             >
               <option value="all">All sources</option>
               <option value="widget">Website</option>
+              <option value="whatsapp">WhatsApp</option>
               <option value="messenger">Messenger</option>
               <option value="instagram">Instagram</option>
             </select>
