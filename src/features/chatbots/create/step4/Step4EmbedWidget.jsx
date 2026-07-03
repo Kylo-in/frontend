@@ -541,13 +541,17 @@ export default function Step4EmbedWidget() {
                 onConnect={() => handleConnect("messenger")} onDisconnect={() => handleDisconnect(connFor("messenger"))}
               />
 
-              <ChannelCard
-                Icon={InstagramIcon} color="#E1306C" bg="rgba(225,48,108,0.10)"
-                name="Instagram" sub="Direct messages"
-                desc="Answer Instagram DMs automatically. Requires a Business or Creator account."
-                connection={connFor("instagram")} connecting={connecting === "instagram"}
-                onConnect={() => handleConnect("instagram")} onDisconnect={() => handleDisconnect(connFor("instagram"))}
-              />
+              {appConfig?.instagram_enabled ? (
+                <ChannelCard
+                  Icon={InstagramIcon} color="#E1306C" bg="rgba(225,48,108,0.10)"
+                  name="Instagram" sub="Direct messages"
+                  desc="Answer Instagram DMs automatically. Requires a Business or Creator account."
+                  connection={connFor("instagram")} connecting={connecting === "instagram"}
+                  onConnect={() => handleConnect("instagram")} onDisconnect={() => handleDisconnect(connFor("instagram"))}
+                />
+              ) : (
+                <ComingSoonCard Icon={InstagramIcon} color="#E1306C" bg="rgba(225,48,108,0.10)" name="Instagram" sub="Direct messages" />
+              )}
 
               <ChannelCard
                 Icon={WhatsAppIcon} color="#25D366" bg="rgba(37,211,102,0.10)"
