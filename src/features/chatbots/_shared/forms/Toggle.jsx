@@ -8,10 +8,10 @@
 //   <Toggle checked={enabled} onChange={setEnabled} disabled busy />
 
 import React from "react";
-import { tokens } from "@/tokens";
 
-const PRIMARY     = tokens.primary[500];
-const PRIMARY_RING = tokens.primary[100];
+// Theme-aware brand colors (dark palette applies automatically).
+const PRIMARY      = "var(--accent)";
+const PRIMARY_RING = "var(--accent-100)";
 
 export default function Toggle({
   checked,
@@ -44,7 +44,7 @@ export default function Toggle({
         borderRadius: 999,
         border: "none",
         cursor: off ? "not-allowed" : "pointer",
-        background: checked ? PRIMARY : "var(--ink-200, #CBD5E1)",
+        background: checked ? PRIMARY : "var(--hairline-2)",
         opacity: off ? 0.55 : 1,
         transition: "background 160ms ease",
         padding: 0,

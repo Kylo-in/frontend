@@ -85,7 +85,10 @@ function toView(conv, bot) {
     referrer: vm.referrer || vm.page || vm.url || null,
     visitorType: vm.returning ? "Returning visitor" : "Visitor",
     createdAt: conv.created_at,
-    updatedAt: conv.updated_at,
+    // Prefer the latest-message timestamp: updated_at is auto_now and gets
+    // touched by non-activity saves (mark-viewed used to, takeover/resolve
+    // still do), which made old chats show "just now" in the list.
+    updatedAt: conv.last_message_at || conv.updated_at || conv.created_at,
     preview: conv.last_message_preview || "No messages yet",
     positiveCount: conv.positive_count || 0,
     negativeCount: conv.negative_count || 0,

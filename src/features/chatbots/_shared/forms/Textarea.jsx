@@ -5,10 +5,10 @@
 // surrounding cards even before the user types anything.
 
 import React, { forwardRef } from "react";
-import { tokens } from "@/tokens";
 
-const PRIMARY = tokens.primary[500];
-const PRIMARY_RING = tokens.primary[50];
+// Theme-aware brand colors (dark palette applies automatically).
+const PRIMARY = "var(--accent)";
+const PRIMARY_RING = "var(--accent-100)";
 
 const base = {
   width: "100%",

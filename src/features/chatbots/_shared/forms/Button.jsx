@@ -12,11 +12,12 @@
 
 import React from "react";
 import { Loader2 } from "lucide-react";
-import { tokens } from "@/tokens";
 
-const PRIMARY      = tokens.primary[500];
-const PRIMARY_HOV  = tokens.primary[600];
-const PRIMARY_RING = tokens.primary[200];
+// Theme-aware brand colors — resolve to the dark palette automatically
+// under [data-theme="dark"] / .dark (see styles/kylo.css).
+const PRIMARY      = "var(--accent)";
+const PRIMARY_HOV  = "var(--accent-600)";
+const PRIMARY_RING = "var(--accent-100)";
 
 const sizes = {
   sm: { pad: "7px 12px", font: 12, gap: 6, icon: 13 },
@@ -26,8 +27,8 @@ const sizes = {
 function variantStyle(variant, disabled) {
   if (disabled) {
     return {
-      background: "var(--ink-100, #E2E8F0)",
-      color: "var(--ink-400, #94A3B8)",
+      background: "var(--surface-sunk)",
+      color: "var(--ink-400)",
       border: "1px solid transparent",
       cursor: "not-allowed",
       boxShadow: "none",
@@ -36,23 +37,23 @@ function variantStyle(variant, disabled) {
   switch (variant) {
     case "secondary":
       return {
-        background: "#fff",
-        color: "var(--ink-700, #374151)",
-        border: "1px solid var(--hairline-2, #CBD5E1)",
+        background: "var(--surface)",
+        color: "var(--ink-700)",
+        border: "1px solid var(--hairline-2)",
         cursor: "pointer",
         boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
       };
     case "ghost":
       return {
         background: "transparent",
-        color: "var(--ink-700, #374151)",
+        color: "var(--ink-700)",
         border: "1px solid transparent",
         cursor: "pointer",
         boxShadow: "none",
       };
     case "danger":
       return {
-        background: "var(--red, #DC2626)",
+        background: "var(--red)",
         color: "#fff",
         border: "1px solid transparent",
         cursor: "pointer",

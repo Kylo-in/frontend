@@ -12,7 +12,7 @@ import {
   IconCollapseLeft,
   IconChevRight,
 } from "../../components/ui/KyloIcons";
-import { Layers, Rocket, Zap, UserPlus } from "lucide-react";
+import { Layers, Rocket, Zap, UserPlus, Plug, Package } from "lucide-react";
 import logoSmall from "../../assets/kylo-small.png";
 import { useSubscription } from "../../context/SubscriptionContext";
 import { useAuth } from "../../context/AuthContext";
@@ -262,6 +262,8 @@ const PRIMARY_NAV = [
 
 const SECONDARY_NAV = [
   { id: "team", label: "Team", path: "/team", icon: IconTeam },
+  { id: "catalog", label: "Catalog", path: "/catalog", icon: Package },
+  { id: "integrations", label: "Integrations", path: "/integrations", icon: Plug },
   {
     id: "settings",
     label: "Settings",
