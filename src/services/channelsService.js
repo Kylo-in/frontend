@@ -34,6 +34,16 @@ export const connectWhatsApp = async ({ chatbotId, phoneNumberId, accessToken, w
   return r.data;
 };
 
+// Start the Google Calendar OAuth flow (Schedule-meetings skill).
+// Returns { auth_url } — redirect the browser there; the backend callback
+// sends the user back to /chatbots/<id>/skills?calendar=connected|error.
+export const getGoogleCalendarAuthUrl = async (chatbotId) => {
+  const r = await kyloAPI.get("/chatbots/channels/google-calendar/auth-url/", {
+    params: { chatbot_id: chatbotId },
+  });
+  return r.data;
+};
+
 // List an agent's connected channels.
 export const listChannels = async (chatbotId) => {
   const r = await kyloAPI.get("/chatbots/channels/", { params: { chatbot_id: chatbotId } });

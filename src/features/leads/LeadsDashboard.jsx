@@ -555,6 +555,9 @@ function LeadDrawer({ lead, onClose }) {
                       <SourcePill source={t.source || "widget"} />
                       <span className="lead-tp-at">{t.at ? ago(t.at) : ""}</span>
                     </div>
+                    {t.event === "catalog_view" && t.item && (
+                      <div className="lead-tp-note">Asked about “{t.item}”</div>
+                    )}
                     <div className="lead-tp-bot">
                       {t.agent ? <AgentTag name={t.agent} /> : <span />}
                       {t.conversation_id && (
@@ -725,6 +728,7 @@ const LEADS_CSS = `
 .lead-tp-bot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lead-tp-link { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
 .lead-tp-link:hover { text-decoration: underline; }
+.lead-tp-note { font-size: 12.5px; font-weight: 600; color: var(--ink-700, var(--ink-500)); line-height: 1.4; }
 @keyframes leadSpin { to { transform: rotate(360deg); } }
 
 .leads-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }

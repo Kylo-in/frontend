@@ -18,10 +18,10 @@
 
 import React from "react";
 import { Check } from "lucide-react";
-import { tokens } from "@/tokens";
 
-const PRIMARY     = tokens.primary[500];
-const PRIMARY_BG  = tokens.primary[50];
+// Theme-aware brand colors (dark palette applies automatically).
+const PRIMARY     = "var(--accent)";
+const PRIMARY_BG  = "var(--accent-50)";
 
 export function ChoiceGrid({ columns = 2, gap = 10, children }) {
   return (
@@ -58,8 +58,8 @@ export default function ChoiceCard({
         textAlign: "left",
         padding: "14px 14px 14px 16px",
         borderRadius: 12,
-        border: `1.5px solid ${selected ? PRIMARY : "var(--hairline-2, #E2E8F0)"}`,
-        background: selected ? PRIMARY_BG : "#fff",
+        border: `1.5px solid ${selected ? PRIMARY : "var(--hairline-2)"}`,
+        background: selected ? PRIMARY_BG : "var(--surface)",
         cursor: disabled ? "not-allowed" : "pointer",
         opacity: disabled ? 0.55 : 1,
         transition: "border-color 120ms ease, background 120ms ease, box-shadow 120ms ease",
