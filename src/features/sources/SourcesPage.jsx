@@ -28,6 +28,7 @@ import {
   updateTextSource,
 } from "../../services/sourcesService";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
 import UsageLimitCallout from "@/components/ui/UsageLimitCallout";
 import { useSubscription } from "@/context/SubscriptionContext";
 import UpgradeModal from "../chatbots/list/components/UpgradeModal";
@@ -1926,7 +1927,11 @@ export default function SourcesPage() {
   );
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this source? Its content and embeddings will be removed.")) return;
+    if (!(await confirm({
+      title: "Delete this source?",
+      message: "Its content and embeddings will be removed.",
+      confirmLabel: "Delete",
+    }))) return;
     const prev = sources;
     setSources(prev.filter(s => s.id !== id));
     try {

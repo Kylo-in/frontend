@@ -13,10 +13,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Package, Plus, Upload, Sparkles, Search, MoreHorizontal, Pencil, Trash2,
-  X, ChevronRight, ChevronLeft, ArrowLeft, ArrowRight, Info, Bot, FileSpreadsheet,
-  CheckCircle2, AlertTriangle, Users,
+  X, ChevronRight, ChevronLeft, ChevronDown, ArrowLeft, ArrowRight, Info, Bot,
+  FileSpreadsheet, CheckCircle2, AlertTriangle, Users, Check,
 } from "lucide-react";
+import {
+  PiBuildingsFill, PiDiamondFill, PiCarProfileFill, PiGraduationCapFill,
+  PiAirplaneTiltFill, PiWrenchFill, PiForkKnifeFill, PiPackageFill,
+  PiKeyFill, PiSlidersHorizontalFill,
+} from "react-icons/pi";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
+import WidgetFrame from "@/components/ui/WidgetFrame";
 import * as catalogApi from "@/services/catalogService";
 import {
   TEMPLATES, FIELD_TYPE_META, CARD_SLOTS, formatValue,
@@ -464,6 +471,122 @@ function ItemDrawer({ item, fields, titleFieldId, sampleItem, onSave, onClose })
 // Add / edit a schema field — the piece that makes Custom catalogs real.
 // Any vertical can build its schema here: name + one of five types, options
 // for choice fields, and the two toggles that drive everything else.
+// Common range-field units for the picker. `position` is where the symbol
+// sits relative to the number (₹18,500 vs 12 g). Free-text entry stays
+// available for anything not listed.
+const UNIT_PRESETS = [
+  { symbol: "₹",    label: "₹ — Indian Rupee",   position: "prefix" },
+  { symbol: "$",    label: "$ — US Dollar",       position: "prefix" },
+  { symbol: "€",    label: "€ — Euro",            position: "prefix" },
+  { symbol: "£",    label: "£ — British Pound",   position: "prefix" },
+  { symbol: "AED",  label: "AED — UAE Dirham",    position: "prefix" },
+  { symbol: "g",    label: "g — gram",            position: "suffix" },
+  { symbol: "kg",   label: "kg — kilogram",       position: "suffix" },
+  { symbol: "ct",   label: "ct — carat",          position: "suffix" },
+  { symbol: "ml",   label: "ml — millilitre",     position: "suffix" },
+  { symbol: "L",    label: "L — litre",           position: "suffix" },
+  { symbol: "cm",   label: "cm — centimetre",     position: "suffix" },
+  { symbol: "m",    label: "m — metre",           position: "suffix" },
+  { symbol: "km",   label: "km — kilometre",      position: "suffix" },
+  { symbol: "sqft", label: "sqft — square feet",  position: "suffix" },
+  { symbol: "sqm",  label: "sqm — square metre",  position: "suffix" },
+  { symbol: "acre", label: "acre",                position: "suffix" },
+  { symbol: "hrs",  label: "hrs — hours",         position: "suffix" },
+  { symbol: "days", label: "days",                position: "suffix" },
+  { symbol: "/mo",  label: "/mo — per month",     position: "suffix" },
+  { symbol: "/yr",  label: "/yr — per year",      position: "suffix" },
+];
+const UNIT_GROUPS = [
+  ["Currency", ["₹", "$", "€", "£", "AED"]],
+  ["Weight & volume", ["g", "kg", "ct", "ml", "L"]],
+  ["Size & area", ["cm", "m", "km", "sqft", "sqm", "acre"]],
+  ["Time", ["hrs", "days", "/mo", "/yr"]],
+];
+
+// Styled dropdown for units — native <select optgroup> renders as a cramped
+// browser popup that clashes with the modal, so this mirrors the app's own
+// popover pattern (RowMenu): grouped rows, hover states, check on selection.
+function UnitPicker({ value, onPick }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+  const current = UNIT_PRESETS.find((u) => u.symbol === value);
+  return (
+    <span ref={ref} style={{ position: "relative", display: "inline-block" }}>
+      <button
+        type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open}
+        style={{
+          ...inputStyle, width: 168, padding: "8px 10px", cursor: "pointer",
+          display: "flex", alignItems: "center", gap: 8, textAlign: "left",
+          color: current ? "var(--ink-900)" : "var(--ink-400)",
+        }}
+      >
+        <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {current ? current.label : "Pick a unit…"}
+        </span>
+        <ChevronDown size={14} style={{ flexShrink: 0, color: "var(--ink-400)" }} />
+      </button>
+      {open && (
+        <div role="listbox" style={{
+          position: "absolute", left: 0, top: "calc(100% + 5px)", zIndex: 40,
+          width: 230, maxHeight: 264, overflowY: "auto",
+          background: "var(--surface)", borderRadius: 12,
+          border: "1px solid var(--hairline)", boxShadow: "0 12px 32px rgba(0,0,0,0.14)",
+          padding: 5,
+        }}>
+          {UNIT_GROUPS.map(([group, syms]) => (
+            <div key={group}>
+              <div style={{
+                padding: "7px 9px 4px", fontSize: 10.5, fontWeight: 800,
+                letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--ink-400)",
+              }}>
+                {group}
+              </div>
+              {syms.map((s) => {
+                const u = UNIT_PRESETS.find((x) => x.symbol === s);
+                const on = value === s;
+                return (
+                  <button
+                    key={s} type="button" role="option" aria-selected={on}
+                    onClick={() => { onPick(u); setOpen(false); }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = "var(--surface-sunk)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = on ? "var(--accent-50)" : "transparent"; }}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 9, width: "100%",
+                      padding: "7px 9px", border: "none", borderRadius: 8, cursor: "pointer",
+                      background: on ? "var(--accent-50)" : "transparent",
+                      fontFamily: "inherit", textAlign: "left",
+                    }}
+                  >
+                    <span style={{
+                      minWidth: 34, textAlign: "center", fontSize: 11.5, fontWeight: 800,
+                      padding: "2px 6px", borderRadius: 6,
+                      background: on ? "var(--accent)" : "var(--surface-sunk)",
+                      color: on ? "#fff" : "var(--ink-700)",
+                      border: on ? "none" : "1px solid var(--hairline)",
+                    }}>
+                      {u.symbol}
+                    </span>
+                    <span style={{ flex: 1, fontSize: 12.5, fontWeight: 600, color: "var(--ink-800)" }}>
+                      {u.label.split("— ")[1] || u.label}
+                    </span>
+                    {on && <Check size={13} style={{ color: "var(--accent)", flexShrink: 0 }} />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 function FieldModal({ field, onSave, onClose }) {
   useEsc(onClose);
   const isEdit = !!field;
@@ -474,6 +597,8 @@ function FieldModal({ field, onSave, onClose }) {
     options: (field?.options || []).join(", "),
     filterable: field?.filterable ?? false,
     showOnCard: field?.showOnCard ?? true,
+    unitSymbol: field?.unit?.symbol || "",
+    unitPosition: field?.unit?.position || "prefix",
   }));
   const set = (patch) => setF((s) => ({ ...s, ...patch }));
 
@@ -501,6 +626,9 @@ function FieldModal({ field, onSave, onClose }) {
       ...(options ? { options } : {}),
       filterable: f.filterable,
       showOnCard: f.showOnCard,
+      unit: f.type === "range" && f.unitSymbol.trim()
+        ? { symbol: f.unitSymbol.trim().slice(0, 8), position: f.unitPosition }
+        : {},
     });
   };
 
@@ -574,6 +702,37 @@ function FieldModal({ field, onSave, onClose }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {f.type === "range" && (
+            <div>
+              <label style={fieldLabel}>
+                Unit <span style={{ color: "var(--ink-400)", fontWeight: 500 }}>(optional)</span>
+              </label>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <UnitPicker
+                  value={f.unitSymbol}
+                  onPick={(u) => set({ unitSymbol: u.symbol, unitPosition: u.position })}
+                />
+                <input
+                  style={{ ...inputStyle, width: 90 }} placeholder="or type…"
+                  maxLength={8}
+                  value={f.unitSymbol} onChange={(e) => set({ unitSymbol: e.target.value })}
+                />
+                <Seg
+                  value={f.unitPosition} onChange={(v) => set({ unitPosition: v })}
+                  options={[
+                    { value: "prefix", label: "Before" },
+                    { value: "suffix", label: "After" },
+                  ]}
+                />
+              </div>
+              <div style={{ fontSize: 12, color: "var(--ink-400)", marginTop: 6 }}>
+                {f.unitSymbol.trim()
+                  ? <>Numbers display as <strong>{f.unitPosition === "suffix" ? `18,500 ${f.unitSymbol.trim()}` : `${f.unitSymbol.trim()}18,500`}</strong> on cards and in chat.</>
+                  : "Shown with values on cards and in chat — e.g. ₹18,500 instead of 18500."}
+              </div>
             </div>
           )}
 
@@ -766,9 +925,27 @@ function ImportCsvModal({ catalog, onDone, onClose }) {
     reader.readAsText(file);
   };
 
+  // Dummy cell per field type so users see the expected format.
+  const sampleCell = (f, n) => {
+    switch (f.type) {
+      case "range":  return n === 1 ? "40L - 60L" : "55L - 90L";
+      case "choice": return (f.options?.slice(0, n) || []).join(" | ") || "Option A | Option B";
+      case "image":  return `https://example.com/photo-${n}.jpg`;
+      case "link":   return `https://example.com/item-${n}`;
+      default:       return `Sample ${f.name.toLowerCase()} ${n}`;
+    }
+  };
+  const csvEscape = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
   const downloadTemplate = () => {
     const cols = ["sku", ...fields.map((f) => f.name)];
-    const blob = new Blob([cols.join(",") + "\n"], { type: "text/csv" });
+    const lines = [
+      cols.map(csvEscape).join(","),
+      ...[1, 2].map((n) =>
+        [`ITEM-00${n}`, ...fields.map((f) => csvEscape(sampleCell(f, n)))].join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${catalog.name.replace(/\s+/g, "-").toLowerCase()}-template.csv`;
@@ -1039,24 +1216,43 @@ const td = {
 
 // Items table — every row renders as its own card (borderSpacing "0 10px"
 // on the table + card chrome on the cells).
-const rowTh = {
-  textAlign: "left", padding: "0 16px", fontSize: 11, fontWeight: 700,
-  letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--ink-400)",
-  whiteSpace: "nowrap",
-};
-const rowTd = {
-  padding: "13px 16px", fontSize: 13.5, color: "var(--ink-700)",
-  verticalAlign: "middle", background: "var(--surface)",
-  borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)",
-};
-const rowTdFirst = {
-  ...rowTd, borderLeft: "1px solid var(--hairline)",
-  borderTopLeftRadius: 13, borderBottomLeftRadius: 13,
-};
-const rowTdLast = {
-  ...rowTd, borderRight: "1px solid var(--hairline)",
-  borderTopRightRadius: 13, borderBottomRightRadius: 13,
-};
+
+// Builds a realistic sample exchange from the user's OWN data: picks the most
+// common value of the first filterable choice field, asks for it, and answers
+// with the items that actually match. No hardcoded copy that can drift from
+// the catalog (e.g. "Bangalore" while the items are in Noida).
+function buildPreviewChat(tpl, fields, items) {
+  const noun = tpl.itemNoun;
+  const active = items.filter((i) => i.active);
+
+  for (const f of fields) {
+    if (!f.filterable || f.type !== "choice") continue;
+    const counts = {};
+    active.forEach((it) => {
+      const v = it.values[f.id];
+      (Array.isArray(v) ? v : v ? [v] : []).forEach((x) => { counts[x] = (counts[x] || 0) + 1; });
+    });
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    if (!best) continue;
+    const value = best[0];
+    const matches = active.filter((it) => {
+      const v = it.values[f.id];
+      return (Array.isArray(v) ? v : [v]).includes(value);
+    }).slice(0, 3);
+    return {
+      question: `Do you have any ${value} ${noun[1]}?`,
+      answer: `Yes! Here ${matches.length === 1 ? "is" : "are"} ${matches.length} ${matches.length === 1 ? noun[0] : noun[1]} matching “${value}”:`,
+      items: matches,
+    };
+  }
+
+  const some = active.slice(0, 3);
+  return {
+    question: `What ${noun[1]} do you have?`,
+    answer: `Here ${some.length === 1 ? "is" : "are"} ${some.length} ${some.length === 1 ? noun[0] : noun[1]} from our catalog:`,
+    items: some,
+  };
+}
 
 function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete, onAdd }) {
   const [q, setQ] = useState("");
@@ -1069,10 +1265,13 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
   // Table columns derive from the schema — anything shown-on-card that isn't
   // already in the identity column or an image/link. Proves the design is
   // vertical-agnostic: switch template and the table follows.
+  // Fields shown on each item card — anything shown-on-card that isn't
+  // already in the identity line or an image/link. Card rows wrap, so no
+  // column-count cap is needed anymore.
   const columns = fields.filter(
     (f) => f.showOnCard && !["image", "link"].includes(f.type) &&
       f.id !== titleField?.id && f.id !== subtitleField?.id,
-  ).slice(0, 4);
+  );
 
   const visible = items.filter((it) => {
     if (filter === "active" && !it.active) return false;
@@ -1087,7 +1286,7 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
   useEffect(() => { setShown(PAGE_SIZE); }, [q, filter]);
   const paged = visible.slice(0, shown);
 
-  const previewItems = items.filter((i) => i.active).slice(0, 3);
+  const previewChat = useMemo(() => buildPreviewChat(tpl, fields, items), [tpl, fields, items]);
 
   if (items.length === 0) {
     return (
@@ -1115,7 +1314,14 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
   }
 
   return (
-    <>
+    // Two columns: items on the left (search pinned, table scrolls), the
+    // widget preview pinned in the right rail. The grid fills the tab body's
+    // height so only the table ever scrolls — never the page.
+    <div style={{
+      display: "grid", gridTemplateColumns: "minmax(0, 1fr) 400px",
+      gap: 24, alignItems: "stretch", height: "100%", minHeight: 0,
+    }}>
+    <div style={{ minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
       {/* Search + filter */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
         <div style={{ position: "relative", flex: "1 1 240px", maxWidth: 320 }}>
@@ -1139,80 +1345,103 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
         />
       </div>
 
-      {/* Table — every row its own card */}
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 10px", marginTop: -10 }}>
-            <thead>
-              <tr>
-                <th style={rowTh}>{titleField?.name || "Item"}</th>
-                {columns.map((c) => <th key={c.id} style={rowTh}>{c.name}</th>)}
-                <th style={{ ...rowTh, width: 70 }}>Status</th>
-                <th style={{ ...rowTh, width: 46 }} aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map((it) => (
-                <tr key={it.id}>
-                  <td style={rowTdFirst}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                      <Thumb item={it} titleField={titleField} />
-                      <span style={{ minWidth: 0 }}>
+      {/* Item cards — everything wraps, nothing scrolls horizontally.
+          Line 1: identity · price · status · menu. Line 2: the remaining
+          fields as labeled groups that wrap onto as many lines as needed.
+          This is the ONE scroll region of the page: header, tabs, search
+          and the preview rail all stay put. */}
+      <div style={{ overflowY: "auto", flex: 1, minHeight: 0, paddingBottom: 32, display: "flex", flexDirection: "column", gap: 10 }}>
+        {paged.map((it) => {
+          const priceField = columns.find((c) => c.type === "range");
+          const detailFields = columns.filter((c) => c.id !== priceField?.id);
+          return (
+            <div key={it.id} style={{
+              border: "1px solid var(--hairline)", borderRadius: 13,
+              background: "var(--surface)", padding: "12px 16px",
+            }}>
+              {/* Line 1 — identity + price + controls */}
+              <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                <Thumb item={it} titleField={titleField} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{
+                    fontWeight: 700, color: "var(--ink-900)", fontSize: 13.5,
+                    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                  }}>
+                    {it.values[titleField?.id] || "—"}
+                  </div>
+                  {subtitleField && (
+                    <div style={{ fontSize: 12, color: "var(--ink-500)" }}>
+                      {it.values[subtitleField.id] || ""}
+                    </div>
+                  )}
+                </div>
+                {priceField && it.values[priceField.id] && (
+                  <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--ink-900)", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    {formatValue(priceField, it.values[priceField.id])}
+                  </div>
+                )}
+                <Switch
+                  on={it.active} size="sm"
+                  onChange={(v) => onToggleActive(it.id, v)}
+                  ariaLabel={`${it.values[titleField?.id]} active`}
+                />
+                <RowMenu onEdit={() => onEdit(it)} onDelete={() => onDelete(it)} />
+              </div>
+
+              {/* Line 2 — remaining fields, labeled, wrapping freely */}
+              {detailFields.some((c) => {
+                const v = it.values[c.id];
+                return Array.isArray(v) ? v.length : v;
+              }) && (
+                <div style={{
+                  display: "flex", flexWrap: "wrap", alignItems: "center",
+                  gap: "6px 18px", marginTop: 9, paddingLeft: 47,
+                }}>
+                  {detailFields.map((c) => {
+                    const raw = it.values[c.id];
+                    const vals = Array.isArray(raw) ? raw : raw ? [raw] : [];
+                    if (!vals.length) return null;
+                    return (
+                      <span key={c.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                         <span style={{
-                          display: "block", fontWeight: 700, color: "var(--ink-900)",
-                          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                          fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em",
+                          textTransform: "uppercase", color: "var(--ink-400)",
                         }}>
-                          {it.values[titleField?.id] || "—"}
+                          {c.name}
                         </span>
-                        {subtitleField && (
-                          <span style={{ display: "block", fontSize: 12, color: "var(--ink-500)" }}>
-                            {it.values[subtitleField.id] || ""}
+                        {c.type === "choice" ? (
+                          <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
+                            {vals.map((v) => {
+                              const stale = Array.isArray(c.options) && c.options.length > 0 && !c.options.includes(v);
+                              return (
+                                <Chip key={v} tone={stale ? "warn" : "accent"}
+                                  title={stale ? `"${v}" is no longer an option on ${c.name} — filters will never match it` : undefined}>
+                                  {v}{stale ? " · option removed" : ""}
+                                </Chip>
+                              );
+                            })}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-700)" }}>
+                            {formatValue(c, raw)}
                           </span>
                         )}
                       </span>
-                    </span>
-                  </td>
-                  {columns.map((c) => (
-                    <td key={c.id} style={rowTd}>
-                      {c.type === "choice" ? (
-                        <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                          {(Array.isArray(it.values[c.id]) ? it.values[c.id] : it.values[c.id] ? [it.values[c.id]] : []).map((v) => {
-                            const stale = Array.isArray(c.options) && c.options.length > 0 && !c.options.includes(v);
-                            return (
-                              <Chip key={v} tone={stale ? "warn" : "accent"}
-                                title={stale ? `"${v}" is no longer an option on ${c.name} — filters will never match it` : undefined}>
-                                {v}{stale ? " · option removed" : ""}
-                              </Chip>
-                            );
-                          })}
-                        </span>
-                      ) : (
-                        <span style={{ whiteSpace: "nowrap", fontWeight: c.type === "range" ? 700 : 500, color: c.type === "range" ? "var(--ink-900)" : undefined }}>
-                          {formatValue(c, it.values[c.id])}
-                        </span>
-                      )}
-                    </td>
-                  ))}
-                  <td style={rowTd}>
-                    <Switch
-                      on={it.active} size="sm"
-                      onChange={(v) => onToggleActive(it.id, v)}
-                      ariaLabel={`${it.values[titleField?.id]} active`}
-                    />
-                  </td>
-                  <td style={{ ...rowTdLast, textAlign: "right" }}>
-                    <RowMenu onEdit={() => onEdit(it)} onDelete={() => onDelete(it)} />
-                  </td>
-                </tr>
-              ))}
-              {visible.length === 0 && (
-                <tr>
-                  <td style={{ ...rowTdFirst, ...rowTdLast, textAlign: "center", color: "var(--ink-400)" }} colSpan={columns.length + 3}>
-                    No {tpl.itemNoun[1]} match your search.
-                  </td>
-                </tr>
+                    );
+                  })}
+                </div>
               )}
-            </tbody>
-        </table>
+            </div>
+          );
+        })}
+        {visible.length === 0 && (
+          <div style={{
+            border: "1px solid var(--hairline)", borderRadius: 13, background: "var(--surface)",
+            padding: "28px 16px", textAlign: "center", color: "var(--ink-400)", fontSize: 13,
+          }}>
+            No {tpl.itemNoun[1]} match your search.
+          </div>
+        )}
       </div>
       {visible.length > shown && (
         <button
@@ -1227,45 +1456,44 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
           Show {Math.min(PAGE_SIZE, visible.length - shown)} more · {visible.length - shown} remaining
         </button>
       )}
+    </div>{/* end left column */}
 
-      {/* Widget preview */}
-      <div style={{ marginTop: 28 }}>
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--ink-900)" }}>Widget preview</div>
-            <div style={{ fontSize: 12.5, color: "var(--ink-500)" }}>
-              How matched items appear in the chat widget
-            </div>
+    {/* Right rail — widget preview. The page no longer scrolls (the item
+        table scrolls internally), so the rail is simply pinned; it scrolls
+        itself only if the viewport is shorter than the preview. */}
+    <div style={{ minHeight: 0, overflowY: "auto", paddingBottom: 24 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: "var(--ink-900)" }}>Widget preview</div>
+          <div style={{ fontSize: 12.5, color: "var(--ink-500)" }}>
+            What visitors see in the chat widget
           </div>
-          <Chip tone="muted">Preview only</Chip>
         </div>
-        <div style={{
-          marginTop: 10, borderRadius: 16, border: "1px solid var(--hairline)",
-          background: "var(--surface-sunk)", padding: 18,
-        }}>
-          <div style={{ display: "flex", gap: 9, marginBottom: 12, alignItems: "flex-start" }}>
-            <span style={{
-              width: 26, height: 26, borderRadius: "50%", background: "var(--accent)",
-              display: "grid", placeItems: "center", flexShrink: 0,
-            }}>
-              <Bot size={14} color="#fff" />
-            </span>
-            <span style={{
-              background: "var(--surface)", borderRadius: "4px 14px 14px 14px",
-              border: "1px solid var(--hairline)", padding: "9px 13px",
-              fontSize: 13, color: "var(--ink-800)", maxWidth: 420, lineHeight: 1.45,
-            }}>
-              {tpl.previewLine}
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 6, paddingLeft: 35 }}>
-            {previewItems.map((it) => (
-              <CardPreview key={it.id} item={it} fields={fields} slots={slots} linkLabel={tpl.linkLabel} />
+        <Chip tone="muted">Preview only</Chip>
+      </div>
+
+      <div style={{
+        marginTop: 10, borderRadius: 16, border: "1px solid var(--hairline)",
+        background: "var(--surface-sunk)", padding: "18px 14px",
+        display: "flex", justifyContent: "center",
+      }}>
+        {/* Static widget frame (shared chrome) with a sample exchange built
+            from the user's own items. Height is capped to the viewport so the
+            whole widget always fits on screen; its thread scrolls internally. */}
+        <WidgetFrame height="clamp(340px, calc(100vh - 210px), 620px)">
+          <WidgetFrame.UserMessage>{previewChat.question}</WidgetFrame.UserMessage>
+          <WidgetFrame.BotMessage>{previewChat.answer}</WidgetFrame.BotMessage>
+
+          {/* Item cards — the user's actual catalog items */}
+          <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4, paddingLeft: 42 }}>
+            {previewChat.items.map((it) => (
+              <CardPreview key={it.id} item={it} fields={fields} slots={slots} linkLabel={tpl.linkLabel} width={220} />
             ))}
           </div>
-        </div>
+        </WidgetFrame>
       </div>
-    </>
+    </div>
+    </div>
   );
 }
 
@@ -1404,6 +1632,10 @@ function CardLayoutTab({ tpl, fields, slots, onSlotChange, sampleItem }) {
             const eligible = fields.filter((f) => slot.accepts.includes(f.type));
             const current = slots[slot.id] || "";
             const curField = byId[current];
+            // Same field mapped into multiple slots is almost always an
+            // accident (e.g. the title repeated as chips) — flag it.
+            const duplicated = current &&
+              Object.entries(slots).some(([k, v]) => k !== slot.id && v === current);
             return (
               <div key={slot.id} style={{
                 display: "flex", alignItems: "center", gap: 12, padding: "11px 14px",
@@ -1417,11 +1649,20 @@ function CardLayoutTab({ tpl, fields, slots, onSlotChange, sampleItem }) {
                 <select
                   value={current}
                   onChange={(e) => onSlotChange(slot.id, e.target.value || null)}
-                  style={{ ...inputStyle, flex: 1, padding: "7px 10px" }}
+                  style={{
+                    ...inputStyle, flex: 1, padding: "7px 10px",
+                    ...(duplicated ? { borderColor: "var(--amber)" } : {}),
+                  }}
                 >
                   <option value="">— empty —</option>
                   {eligible.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
+                {duplicated && (
+                  <span title={`"${curField?.name}" is mapped to more than one slot — it will repeat on the card`}
+                    style={{ fontSize: 11, fontWeight: 700, color: "var(--amber)", flexShrink: 0 }}>
+                    duplicate
+                  </span>
+                )}
               </div>
             );
           })}
@@ -1464,6 +1705,76 @@ function CardLayoutTab({ tpl, fields, slots, onSlotChange, sampleItem }) {
 const apiError = (e, fallback) =>
   toast.error(e?.response?.data?.detail || fallback);
 
+// Per-template icon + tint for the picker grid. UI-only concern — lives here,
+// not in catalogData.js (icons are React components). Filled Phosphor icons
+// (react-icons/pi) — solid glyphs read better in tinted squares than the
+// app's default stroke-style lucide set.
+const TEMPLATE_META = {
+  real_estate: { icon: PiBuildingsFill,         color: "#2563EB", tint: "rgba(37,99,235,0.10)" },
+  jewellery:   { icon: PiDiamondFill,           color: "#DB2777", tint: "rgba(219,39,119,0.10)" },
+  automobiles: { icon: PiCarProfileFill,        color: "#475569", tint: "rgba(71,85,105,0.10)" },
+  courses:     { icon: PiGraduationCapFill,     color: "#0D9488", tint: "rgba(13,148,136,0.10)" },
+  travel:      { icon: PiAirplaneTiltFill,      color: "#0284C7", tint: "rgba(2,132,199,0.10)" },
+  services:    { icon: PiWrenchFill,            color: "#D97706", tint: "rgba(217,119,6,0.12)" },
+  restaurant:  { icon: PiForkKnifeFill,         color: "#EA580C", tint: "rgba(234,88,12,0.10)" },
+  products:    { icon: PiPackageFill,           color: "#7C3AED", tint: "rgba(124,58,237,0.10)" },
+  rentals:     { icon: PiKeyFill,               color: "#16A34A", tint: "rgba(22,163,74,0.10)" },
+  custom:      { icon: PiSlidersHorizontalFill, color: "#64748B", tint: "rgba(100,116,139,0.10)" },
+};
+
+function TemplateCard({ t, on, onSelect }) {
+  const meta = TEMPLATE_META[t.id] || TEMPLATE_META.custom;
+  const Icon = meta.icon;
+  const summary = t.id === "custom"
+    ? "Start minimal, add fields"
+    : t.fields.filter((f) => f.filterable).map((f) => f.name).slice(0, 3).join(", ");
+  return (
+    <button
+      type="button" aria-pressed={on} onClick={onSelect}
+      style={{
+        position: "relative", display: "flex", alignItems: "center", gap: 11,
+        padding: "13px 13px", borderRadius: 12, cursor: "pointer",
+        textAlign: "left", fontFamily: "inherit", minWidth: 0,
+        border: `1.5px solid ${on ? "var(--accent)" : "var(--hairline)"}`,
+        background: on ? "var(--accent-50)" : "var(--surface)",
+        boxShadow: on ? "0 0 0 3px var(--accent-100, rgba(0,102,255,0.12))" : "none",
+        transition: "all 120ms ease",
+      }}
+    >
+      <span style={{
+        width: 38, height: 38, borderRadius: 11, flexShrink: 0,
+        background: meta.tint, display: "grid", placeItems: "center",
+      }}>
+        <Icon size={19} style={{ color: meta.color }} />
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{
+          display: "block", fontSize: 13.5, fontWeight: 700, color: "var(--ink-900)",
+          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+        }}>
+          {t.label}
+        </span>
+        <span style={{
+          display: "block", fontSize: 11.5, color: "var(--ink-500)", marginTop: 1,
+          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+        }}>
+          {summary}
+        </span>
+      </span>
+      {on && (
+        <span style={{
+          position: "absolute", top: -7, right: -7, width: 20, height: 20,
+          borderRadius: "50%", background: "var(--accent)",
+          border: "2px solid var(--surface)",
+          display: "grid", placeItems: "center",
+        }}>
+          <Check size={11} color="#fff" strokeWidth={3} />
+        </span>
+      )}
+    </button>
+  );
+}
+
 function NewCatalogModal({ busy, onCreate, onClose }) {
   useEsc(onClose);
   const [name, setName] = useState("");
@@ -1476,7 +1787,7 @@ function NewCatalogModal({ busy, onCreate, onClose }) {
 
   return (
     <div style={overlayStyle} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" style={modalStyle(440)}>
+      <div role="dialog" aria-modal="true" style={modalStyle(560)}>
         <ModalHeader
           icon={Package} title="New catalog"
           sub="Pick a template — fields stay fully editable" onClose={onClose}
@@ -1486,40 +1797,18 @@ function NewCatalogModal({ busy, onCreate, onClose }) {
           <input
             style={inputStyle} autoFocus placeholder="e.g. Summer Collection"
             value={name} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") create(); }}
           />
         </div>
         <div style={{ marginTop: 14 }}>
-          <label style={fieldLabel}>Template</label>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {Object.values(TEMPLATES).map((t) => {
-              const on = templateId === t.id;
-              const filterables = t.fields.filter((f) => f.filterable).map((f) => f.name);
-              return (
-                <button
-                  key={t.id} type="button" aria-pressed={on}
-                  onClick={() => setTemplateId(t.id)}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 10, padding: "11px 13px",
-                    borderRadius: 11, cursor: "pointer", textAlign: "left", fontFamily: "inherit",
-                    border: `1.5px solid ${on ? "var(--accent)" : "var(--hairline)"}`,
-                    background: on ? "var(--accent-50)" : "var(--surface)",
-                    transition: "all 120ms ease",
-                  }}
-                >
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "var(--ink-900)" }}>
-                      {t.label}
-                    </span>
-                    <span style={{ display: "block", fontSize: 12, color: "var(--ink-500)" }}>
-                      {t.id === "custom"
-                        ? "Start minimal, add your own fields"
-                        : `${t.fields.length} fields · asks ${filterables.join(", ")}`}
-                    </span>
-                  </span>
-                  {on && <CheckCircle2 size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />}
-                </button>
-              );
-            })}
+          <label style={fieldLabel}>Choose a template</label>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            {Object.values(TEMPLATES).map((t) => (
+              <TemplateCard
+                key={t.id} t={t} on={templateId === t.id}
+                onSelect={() => setTemplateId(t.id)}
+              />
+            ))}
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
@@ -1818,9 +2107,11 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
 
   const switchTemplate = async (nextId) => {
     if (nextId === catalog.templateId) return;
-    const ok = window.confirm(
-      "Switching template resets fields, card layout and deletes all items. Continue?",
-    );
+    const ok = await confirm({
+      title: "Switch template?",
+      message: "This resets fields and card layout, and deletes all items in this catalog.",
+      confirmLabel: "Switch template",
+    });
     if (!ok) return;
     try {
       const fresh = await catalogApi.switchTemplate(catalog.id, nextId);
@@ -1842,7 +2133,11 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
   };
 
   const deleteFieldGo = async (f) => {
-    if (!window.confirm(`Remove the "${f.name}" field? Item values for it will be hidden.`)) return;
+    if (!(await confirm({
+      title: `Remove the "${f.name}" field?`,
+      message: "Item values for it will be hidden.",
+      confirmLabel: "Remove field",
+    }))) return;
     try {
       await catalogApi.deleteField(catalog.id, f.id);
       onLocal((c) => ({
@@ -1918,7 +2213,12 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
   };
 
   return (
-    <div style={{ maxWidth: 1280, margin: "0 auto", padding: "18px 28px 48px" }}>
+    // Full-height column: back link + header + tabs stay pinned, the active
+    // tab's body (flex:1 below) owns whatever scrolling it needs.
+    <div style={{
+      maxWidth: 1280, margin: "0 auto", padding: "18px 28px 0", width: "100%",
+      height: "100%", display: "flex", flexDirection: "column", boxSizing: "border-box",
+    }}>
       {/* Back to list */}
       <button
         type="button" onClick={onBack}
@@ -1983,38 +2283,47 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
         <Seg options={TABS.map((t) => ({ value: t.id, label: t.label }))} value={tab} onChange={setTab} />
       </div>
 
-      {tab === "items" && (
-        <ItemsTab
-          tpl={tpl} fields={fields} items={items} slots={slots}
-          onToggleActive={(id, v) => {
-            const item = items.find((i) => i.id === id);
-            if (item) toggleItem(item, v);
-          }}
-          onEdit={(item) => setDrawer({ item })}
-          onDelete={(item) => setDeleting(item)}
-          onAdd={() => setDrawer({})}
-        />
-      )}
-      {tab === "fields" && (
-        <FieldsTab
-          templateId={catalog.templateId} onTemplateChange={switchTemplate}
-          fields={fields}
-          onFieldPatch={(id, patch) => {
-            const f = fields.find((x) => x.id === id);
-            if (f) toggleField(f, patch);
-          }}
-          onFieldDelete={deleteFieldGo}
-          onFieldAdd={() => setFieldModal({})}
-          onFieldEdit={(field) => setFieldModal({ field })}
-        />
-      )}
-      {tab === "layout" && (
-        <CardLayoutTab
-          tpl={tpl} fields={fields} slots={slots}
-          onSlotChange={changeSlot}
-          sampleItem={items.find((i) => i.active) || items[0] || null}
-        />
-      )}
+      {/* Tab body — fills the remaining height. Items manages its own two-
+          column scroll (list scrolls, preview pinned); the other tabs simply
+          scroll vertically here. */}
+      <div style={{
+        flex: 1, minHeight: 0,
+        overflowY: tab === "items" ? "hidden" : "auto",
+        paddingBottom: tab === "items" ? 0 : 48,
+      }}>
+        {tab === "items" && (
+          <ItemsTab
+            tpl={tpl} fields={fields} items={items} slots={slots}
+            onToggleActive={(id, v) => {
+              const item = items.find((i) => i.id === id);
+              if (item) toggleItem(item, v);
+            }}
+            onEdit={(item) => setDrawer({ item })}
+            onDelete={(item) => setDeleting(item)}
+            onAdd={() => setDrawer({})}
+          />
+        )}
+        {tab === "fields" && (
+          <FieldsTab
+            templateId={catalog.templateId} onTemplateChange={switchTemplate}
+            fields={fields}
+            onFieldPatch={(id, patch) => {
+              const f = fields.find((x) => x.id === id);
+              if (f) toggleField(f, patch);
+            }}
+            onFieldDelete={deleteFieldGo}
+            onFieldAdd={() => setFieldModal({})}
+            onFieldEdit={(field) => setFieldModal({ field })}
+          />
+        )}
+        {tab === "layout" && (
+          <CardLayoutTab
+            tpl={tpl} fields={fields} slots={slots}
+            onSlotChange={changeSlot}
+            sampleItem={items.find((i) => i.active) || items[0] || null}
+          />
+        )}
+      </div>
 
       {drawer && (
         <ItemDrawer
@@ -2117,10 +2426,14 @@ export default function CatalogPage() {
   };
 
   const deleteCatalogGo = async (c) => {
-    const warning = c.usedBy > 0
-      ? `"${c.name}" is used by ${c.usedBy} agent${c.usedBy === 1 ? "" : "s"} — they will stop suggesting these items. Delete anyway?`
-      : `Delete "${c.name}"? This can't be undone.`;
-    if (!window.confirm(warning)) return;
+    const message = c.usedBy > 0
+      ? `It's used by ${c.usedBy} agent${c.usedBy === 1 ? "" : "s"} — they will stop suggesting these items.`
+      : "This can't be undone.";
+    if (!(await confirm({
+      title: `Delete "${c.name}"?`,
+      message,
+      confirmLabel: "Delete",
+    }))) return;
     try {
       await catalogApi.deleteCatalog(c.id);
       setCatalogs((cs) => cs.filter((x) => x.id !== c.id));
@@ -2132,7 +2445,10 @@ export default function CatalogPage() {
 
   return (
     <div style={{
-      height: "100%", overflowY: "auto", background: "var(--bg)",
+      // Detail view pins its header + preview rail and scrolls only the item
+      // list internally, so the page itself must not scroll there. The list
+      // view keeps normal page scrolling.
+      height: "100%", overflowY: selected ? "hidden" : "auto", background: "var(--bg)",
       color: "var(--ink-800)", fontFamily: "var(--font-sans, system-ui, sans-serif)",
     }}>
       {loading ? (

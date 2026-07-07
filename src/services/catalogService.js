@@ -13,6 +13,7 @@ const toField = (f) => ({
   options: f.options || [],
   filterable: f.filterable,
   showOnCard: f.show_on_card,
+  unit: f.unit || {},          // {symbol, position} for range fields
 });
 
 const toCatalog = (c) => ({
@@ -32,6 +33,7 @@ const fromFieldDef = (def) => ({
   options: def.options || [],
   filterable: def.filterable,
   show_on_card: def.showOnCard,
+  unit: def.unit || {},
 });
 
 export const listCatalogs = async () => {
@@ -79,6 +81,7 @@ export const patchField = async (catalogId, fieldId, patch) => {
   if ("options" in patch) body.options = patch.options;
   if ("filterable" in patch) body.filterable = patch.filterable;
   if ("showOnCard" in patch) body.show_on_card = patch.showOnCard;
+  if ("unit" in patch) body.unit = patch.unit || {};
   const r = await kyloAPI.patch(`/catalog/${catalogId}/fields/${fieldId}/`, body);
   return toField(r.data);
 };

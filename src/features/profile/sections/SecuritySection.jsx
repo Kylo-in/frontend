@@ -6,6 +6,7 @@ import {
 import kyloAPI from "@/services/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
 import ContentSection from "../components/ContentSection";
 
 // ─── Tiny reusable input ────────────────────────────────────────────────────
@@ -381,7 +382,11 @@ function ActiveSessionsCard() {
   // Global logout: revokes EVERY session (this device too), then signs the
   // user out locally and redirects to /login.
   const logoutEverywhere = async () => {
-    if (!window.confirm("Sign out of all devices, including this one? You'll need to log in again.")) return;
+    if (!(await confirm({
+      title: "Sign out of all devices?",
+      message: "This device is included — you'll need to log in again.",
+      confirmLabel: "Sign out everywhere",
+    }))) return;
     setSigningOutAll(true);
     try {
       await kyloAPI.post("/users/me/sessions/revoke-all/");

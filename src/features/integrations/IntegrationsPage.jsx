@@ -9,6 +9,7 @@ import { Link2, Link2Off, Users, Mail, RefreshCw, Circle, LayoutGrid } from "luc
 
 import { getIntegrations, connectLeadSquared, disconnectLeadSquared } from "@/services/crmService";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -92,7 +93,11 @@ function LeadSquaredCard({ data, onChanged }) {
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm("Disconnect LeadSquared? New leads will stop syncing. Already-synced records stay in your CRM.")) return;
+    if (!(await confirm({
+      title: "Disconnect LeadSquared?",
+      message: "New leads will stop syncing. Already-synced records stay in your CRM.",
+      confirmLabel: "Disconnect",
+    }))) return;
     setBusy(true);
     try {
       const d = await disconnectLeadSquared();

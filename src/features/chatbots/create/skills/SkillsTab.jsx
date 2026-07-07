@@ -21,6 +21,7 @@ import { fetchToolCatalog } from "@/services/chatbotService";
 import { listChannels, disconnectChannel, getGoogleCalendarAuthUrl } from "@/services/channelsService";
 import { getIntegrations } from "@/services/crmService";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
 
 // Friendly presentation per tool key (catalog `name` is the raw fn name).
 // Unknown keys fall back to a humanized label + the catalog description.
@@ -438,7 +439,11 @@ function ScheduleMeetingsCard({ tool, enabled, onToggle, chatbotId, connection, 
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm("Disconnect Google Calendar? Visitors won't be able to book meetings until you reconnect.")) return;
+    if (!(await confirm({
+      title: "Disconnect Google Calendar?",
+      message: "Visitors won't be able to book meetings until you reconnect.",
+      confirmLabel: "Disconnect",
+    }))) return;
     setDisconnecting(true);
     try {
       await disconnectChannel(connection.id);

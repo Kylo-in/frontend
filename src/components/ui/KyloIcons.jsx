@@ -16,6 +16,16 @@
 // rather than going through this shim. But leaving the shim in place
 // keeps existing call sites compiling and lets the migration be
 // incremental.
+//
+// ICON LIBRARY POLICY — max two libraries, each with a fixed role:
+//   1. lucide-react (stroke)      — ALL UI chrome: nav, buttons, tables,
+//      inputs, toasts. Default choice for any new icon.
+//   2. react-icons/pi (Phosphor Fill) — ONLY solid illustrative glyphs
+//      inside tinted tiles (e.g. the catalog template picker). Import
+//      per-icon from "react-icons/pi"; no other react-icons sets.
+// Brand marks (WhatsApp, Messenger, Instagram…) live in BrandIcons.jsx —
+// official logo paths, not an icon library.
+// Do NOT add heroicons/tabler/fontawesome/etc. — pick from the two above.
 
 import {
   MessageCircle,

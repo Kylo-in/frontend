@@ -25,6 +25,7 @@ import {
 import { fetchChatbots } from "../../services/chatbotService";
 import MarkdownText from "../../components/ui/MarkdownText";
 import { MessengerIcon, InstagramIcon, WhatsAppIcon } from "../../components/ui/BrandIcons";
+import { confirm } from "@/lib/confirm";
 import {
   listConversationsForBot, listConversationMessages,
   deleteConversation, markConversationViewed, notifyConversationViewed,
@@ -89,6 +90,7 @@ function toView(conv, bot) {
     // touched by non-activity saves (mark-viewed used to, takeover/resolve
     // still do), which made old chats show "just now" in the list.
     updatedAt: conv.last_message_at || conv.updated_at || conv.created_at,
+    unread: !!conv.unread,
     preview: conv.last_message_preview || "No messages yet",
     positiveCount: conv.positive_count || 0,
     negativeCount: conv.negative_count || 0,
@@ -288,6 +290,14 @@ export default function ConversationsInbox({ preview = false }) {
   // refresh its unread badge. Keyed on selectedId so it runs once per open.
   useEffect(() => {
     if (preview || !selectedId) return;   // teaser → no mark-viewed API call
+    // Clear the row's unread highlight immediately — the server-side stamp
+    // below makes it stick across reloads and updates the sidebar badge.
+    setState((s) => ({
+      ...s,
+      conversations: s.conversations.map((c) =>
+        c.id === selectedId && c.unread ? { ...c, unread: false } : c
+      ),
+    }));
     markConversationViewed(selectedId)
       .then(() => notifyConversationViewed())
       .catch(() => {});
@@ -464,11 +474,17 @@ function ConvRow({ c, active, onClick }) {
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ink-900)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+          <span style={{ fontSize: 13.5, fontWeight: c.unread ? 800 : 600, color: "var(--ink-900)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+          {c.unread && (
+            <span title="New messages" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", flexShrink: 0 }} />
+          )}
           {c.bucket === "needs" && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--amber)", flexShrink: 0 }} />}
-          <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--ink-400)", flexShrink: 0 }}>{since(c.updatedAt)}</span>
+          <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: c.unread ? 700 : 400, color: c.unread ? "var(--accent)" : "var(--ink-400)", flexShrink: 0 }}>{since(c.updatedAt)}</span>
         </div>
-        <p style={{ margin: "2px 0 6px", fontSize: 12, color: "var(--ink-500)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <p style={{
+          margin: "2px 0 6px", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+          fontWeight: c.unread ? 600 : 400, color: c.unread ? "var(--ink-800)" : "var(--ink-500)",
+        }}>
           {c.preview}
         </p>
         <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
@@ -527,6 +543,7 @@ function Transcript({ c, onDeleted, preview = false }) {
           .map((m) => ({
             id: m.id, role: m.role, text: m.content, time: fmtTime(m.created_at),
             rating: m.rating || null, ratingComment: m.rating_comment || "",
+            catalogCards: m.catalog_cards || null,
           }));
         if (arr.length) setMessages(arr);
       })
@@ -536,7 +553,11 @@ function Transcript({ c, onDeleted, preview = false }) {
   }, [c.id, preview]);
 
   const doDelete = async () => {
-    if (!window.confirm("Delete this conversation and its messages? This can't be undone.")) return;
+    if (!(await confirm({
+      title: "Delete conversation?",
+      message: "Its messages are deleted too. This can't be undone.",
+      confirmLabel: "Delete",
+    }))) return;
     setBusy(true);
     try {
       await deleteConversation(c.id);
@@ -623,6 +644,64 @@ function MessageRow({ m }) {
         fontSize: 13.5, lineHeight: 1.55,
         whiteSpace: (isUser || isAgent) ? "pre-wrap" : "normal", ...bubble,
       }}>{(isUser || isAgent) ? m.text : <MarkdownText>{m.text}</MarkdownText>}</div>
+      {/* Catalog cards the visitor was shown with this reply (read-only). */}
+      {!isUser && m.catalogCards?.items?.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {m.catalogCards.items.map((it, i) => (
+            <div key={it.sku || i} style={{
+              width: 168, border: "1px solid var(--hairline)", borderRadius: 12,
+              background: "var(--surface)", overflow: "hidden",
+            }}>
+              <div style={{
+                height: 64, background: it.color || "var(--surface-sunk)",
+                display: "grid", placeItems: "center", overflow: "hidden",
+              }}>
+                {it.image ? (
+                  <img src={it.image} alt={it.title || ""} loading="lazy"
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                ) : (
+                  <span style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>
+                    {String(it.title || "?").charAt(0)}
+                  </span>
+                )}
+              </div>
+              <div style={{ padding: "7px 9px 9px" }}>
+                <div style={{
+                  fontSize: 11.5, fontWeight: 700, color: "var(--ink-900)", lineHeight: 1.3,
+                  overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                }}>
+                  {it.title || it.sku}
+                </div>
+                {it.subtitle && (
+                  <div style={{ fontSize: 10.5, color: "var(--ink-500)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {it.subtitle}
+                  </div>
+                )}
+                {it.price && (
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)", marginTop: 2 }}>{it.price}</div>
+                )}
+                {Array.isArray(it.chips) && it.chips.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 4 }}>
+                    {it.chips.slice(0, 3).map((ch) => (
+                      <span key={ch} style={{
+                        fontSize: 9.5, fontWeight: 600, padding: "1px 6px", borderRadius: 100,
+                        background: "var(--surface-sunk)", color: "var(--ink-500)",
+                        border: "1px solid var(--hairline)",
+                      }}>{ch}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          {m.catalogCards.total_matches > m.catalogCards.items.length && (
+            <div style={{ alignSelf: "center", fontSize: 11, color: "var(--ink-400)" }}>
+              +{m.catalogCards.total_matches - m.catalogCards.items.length} more matched
+            </div>
+          )}
+        </div>
+      )}
       <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 4, marginRight: isUser ? 2 : 0, marginLeft: isUser ? 0 : 2 }}>
         <span style={{ fontSize: 10, color: "var(--ink-400)" }}>{m.time}</span>
         {m.rating === "up" && (

@@ -20,6 +20,7 @@ import { tokens } from "@/tokens";
 import ErrorMessage from "@/components/common/ErrorMessage";
 import { TabHeader } from "../../_shared";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
 import PreviewChat from "./PreviewChat";
 
 const _primary = tokens.primary;
@@ -118,7 +119,11 @@ export default function Overview() {
 
   const handleRegenerate = async () => {
     if (!chatbotId) return;
-    if (!window.confirm("Regenerate the token? Existing widget installs will stop working until you update the embed code.")) return;
+    if (!(await confirm({
+      title: "Regenerate token?",
+      message: "Existing widget installs will stop working until you update the embed code.",
+      confirmLabel: "Regenerate",
+    }))) return;
     setBusy(b => ({ ...b, regen: true }));
     try {
       await regenerateEmbedToken(chatbotId);
