@@ -43,6 +43,7 @@ import { tokens } from "@/tokens";
 
 import useChatbotSources from "./hooks/useChatbotSources";
 import AddSourceModal from "./components/AddSourceModal";
+import { confirm } from "@/lib/confirm";
 
 const primary = tokens.primary;
 
@@ -591,7 +592,11 @@ export default function ChatbotSources() {
     : `${counts.n} source${counts.n === 1 ? "" : "s"} · ${counts.words} active words`;
 
   const handleDelete = async (source) => {
-    if (!window.confirm(`Delete "${sourceDisplayName(source)}"? This removes its embeddings and cannot be undone.`)) return;
+    if (!(await confirm({
+      title: `Delete "${sourceDisplayName(source)}"?`,
+      message: "This removes its embeddings and cannot be undone.",
+      confirmLabel: "Delete",
+    }))) return;
     setRowBusy(source.id);
     try {
       await removeSource(source.id);

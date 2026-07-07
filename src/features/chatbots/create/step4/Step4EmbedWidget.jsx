@@ -24,6 +24,7 @@ import {
   getMetaAppConfig, listMetaPages, connectMetaPage, connectWhatsApp, listChannels, disconnectChannel,
 } from "@/services/channelsService";
 import { toast } from "@/lib/toast";
+import { confirm } from "@/lib/confirm";
 
 import { TabHeader, TabBody } from "../../_shared";
 import { Button, Toggle } from "../../_shared/forms";
@@ -366,7 +367,11 @@ function WidgetBody({ chatbotId, token, isEnabled, widgetJsUrl, onTokenChanged, 
   const copyCode = () => { navigator.clipboard.writeText(code); setCodeCopied(true); setTimeout(() => setCodeCopied(false), 2000); };
 
   const handleRegenerate = async () => {
-    if (!window.confirm("Regenerate the embed token? Any site using the current token will stop working until you paste the new snippet.")) return;
+    if (!(await confirm({
+      title: "Regenerate embed token?",
+      message: "Any site using the current token will stop working until you paste the new snippet.",
+      confirmLabel: "Regenerate",
+    }))) return;
     setRegenBusy(true);
     try {
       const res = await regenerateEmbedToken(chatbotId);
@@ -516,7 +521,11 @@ export default function Step4EmbedWidget() {
   };
 
   const handleDisconnect = async (conn) => {
-    if (!window.confirm(`Disconnect ${conn.platform}?`)) return;
+    if (!(await confirm({
+      title: `Disconnect ${conn.platform}?`,
+      message: "The channel stops receiving messages until you reconnect it.",
+      confirmLabel: "Disconnect",
+    }))) return;
     try { await disconnectChannel(conn.id); toast.success("Disconnected."); refetchChannels(); }
     catch { toast.error("Couldn't disconnect."); }
   };

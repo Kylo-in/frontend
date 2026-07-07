@@ -78,7 +78,6 @@ export const TEMPLATES = {
     fields: RE_FIELDS,
     items: RE_ITEMS,
     cardSlots: { image: "image", title: "name", subtitle: "developer", price: "price", chip1: "bhk", chip2: "locality", chip3: "possession", link: "url" },
-    previewLine: "I found 3 projects matching your budget of ₹40L–₹55L in Bangalore:",
     linkLabel: "View project",
   },
   jewellery: {
@@ -89,8 +88,137 @@ export const TEMPLATES = {
     fields: JW_FIELDS,
     items: JW_ITEMS,
     cardSlots: { image: "image", title: "name", subtitle: "brand", price: "price", chip1: "metal", chip2: "category", chip3: "occasion", link: "url" },
-    previewLine: "I found 3 gold pieces under ₹1L for daily wear:",
     linkLabel: "View product",
+  },
+  automobiles: {
+    id: "automobiles",
+    label: "Automobiles",
+    catalogName: "Kylo Motors",
+    itemNoun: ["vehicle", "vehicles"],
+    fields: [
+      { id: "image",        name: "Image",        desc: "Vehicle photo",           type: "image",  filterable: false, showOnCard: true },
+      { id: "name",         name: "Model name",   desc: "Card title",              type: "text",   filterable: false, showOnCard: true },
+      { id: "brand",        name: "Brand",        desc: "Card subtitle",           type: "text",   filterable: false, showOnCard: true },
+      { id: "price",        name: "Price",        desc: "₹ min / max",             type: "range",  filterable: true,  showOnCard: true },
+      { id: "fuel",         name: "Fuel type",    desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: ["Petrol", "Diesel", "CNG", "Electric", "Hybrid"] },
+      { id: "body",         name: "Body type",    desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: ["Hatchback", "Sedan", "SUV", "MUV"] },
+      { id: "transmission", name: "Transmission", desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: ["Manual", "Automatic"] },
+      { id: "url",          name: "Vehicle URL",  desc: "“View vehicle” button",   type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: "brand", price: "price", chip1: "fuel", chip2: "body", chip3: "transmission", link: "url" },
+    linkLabel: "View vehicle",
+  },
+  courses: {
+    id: "courses",
+    label: "Courses & coaching",
+    catalogName: "Kylo Courses",
+    itemNoun: ["course", "courses"],
+    fields: [
+      { id: "image",     name: "Image",       desc: "Course banner",         type: "image",  filterable: false, showOnCard: true },
+      { id: "name",      name: "Course name", desc: "Card title",            type: "text",   filterable: false, showOnCard: true },
+      { id: "institute", name: "Institute",   desc: "Card subtitle",         type: "text",   filterable: false, showOnCard: true },
+      { id: "price",     name: "Fee",         desc: "₹ min / max",           type: "range",  filterable: true,  showOnCard: true },
+      { id: "mode",      name: "Mode",        desc: "Chip field",            type: "choice", filterable: true,  showOnCard: true, options: ["Online", "Offline", "Hybrid"] },
+      { id: "level",     name: "Level",       desc: "Chip field",            type: "choice", filterable: true,  showOnCard: true, options: ["Beginner", "Intermediate", "Advanced"] },
+      { id: "duration",  name: "Duration",    desc: "Chip field",            type: "text",   filterable: false, showOnCard: true },
+      { id: "url",       name: "Course URL",  desc: "“View course” button",  type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: "institute", price: "price", chip1: "mode", chip2: "level", chip3: "duration", link: "url" },
+    linkLabel: "View course",
+  },
+  travel: {
+    id: "travel",
+    label: "Travel packages",
+    catalogName: "Kylo Trips",
+    itemNoun: ["package", "packages"],
+    fields: [
+      { id: "image",       name: "Image",        desc: "Destination photo",       type: "image",  filterable: false, showOnCard: true },
+      { id: "name",        name: "Package name", desc: "Card title",              type: "text",   filterable: false, showOnCard: true },
+      { id: "operator",    name: "Operator",     desc: "Card subtitle",           type: "text",   filterable: false, showOnCard: true },
+      { id: "price",       name: "Price",        desc: "₹ min / max per person",  type: "range",  filterable: true,  showOnCard: true },
+      { id: "destination", name: "Destination",  desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: [] },
+      { id: "type",        name: "Trip type",    desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: ["Family", "Honeymoon", "Adventure", "Group"] },
+      { id: "duration",    name: "Duration",     desc: "Chip field, e.g. 5D/4N",  type: "text",   filterable: false, showOnCard: true },
+      { id: "url",         name: "Package URL",  desc: "“View package” button",   type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: "operator", price: "price", chip1: "destination", chip2: "type", chip3: "duration", link: "url" },
+    linkLabel: "View package",
+  },
+  services: {
+    id: "services",
+    label: "Services",
+    catalogName: "Kylo Services",
+    itemNoun: ["service", "services"],
+    fields: [
+      { id: "image",        name: "Image",        desc: "Service photo",     type: "image",  filterable: false, showOnCard: true },
+      { id: "name",         name: "Service name", desc: "Card title",        type: "text",   filterable: false, showOnCard: true },
+      { id: "price",        name: "Price",        desc: "₹ min / max",       type: "range",  filterable: true,  showOnCard: true },
+      { id: "category",     name: "Category",     desc: "Chip field",        type: "choice", filterable: true,  showOnCard: true, options: [] },
+      { id: "availability", name: "Availability", desc: "Chip field",        type: "choice", filterable: true,  showOnCard: true, options: ["Walk-in", "By appointment"] },
+      { id: "duration",     name: "Duration",     desc: "Chip field",        type: "text",   filterable: false, showOnCard: true },
+      { id: "url",          name: "Booking URL",  desc: "“Book now” button", type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: null, price: "price", chip1: "category", chip2: "availability", chip3: "duration", link: "url" },
+    linkLabel: "Book now",
+  },
+  restaurant: {
+    id: "restaurant",
+    label: "Restaurant menu",
+    catalogName: "Kylo Kitchen",
+    itemNoun: ["dish", "dishes"],
+    fields: [
+      { id: "image",   name: "Image",       desc: "Dish photo",          type: "image",  filterable: false, showOnCard: true },
+      { id: "name",    name: "Dish name",   desc: "Card title",          type: "text",   filterable: false, showOnCard: true },
+      { id: "price",   name: "Price",       desc: "₹ min / max",         type: "range",  filterable: true,  showOnCard: true },
+      { id: "cuisine", name: "Cuisine",     desc: "Chip field",          type: "choice", filterable: true,  showOnCard: true, options: [] },
+      { id: "diet",    name: "Diet",        desc: "Chip field",          type: "choice", filterable: true,  showOnCard: true, options: ["Veg", "Non-veg", "Vegan"] },
+      { id: "spice",   name: "Spice level", desc: "Chip field",          type: "choice", filterable: true,  showOnCard: true, options: ["Mild", "Medium", "Spicy"] },
+      { id: "url",     name: "Order URL",   desc: "“Order now” button",  type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: null, price: "price", chip1: "cuisine", chip2: "diet", chip3: "spice", link: "url" },
+    linkLabel: "Order now",
+  },
+  products: {
+    id: "products",
+    label: "Products",
+    catalogName: "Kylo Store",
+    itemNoun: ["product", "products"],
+    fields: [
+      { id: "image",        name: "Image",        desc: "Product photo",          type: "image",  filterable: false, showOnCard: true },
+      { id: "name",         name: "Product name", desc: "Card title",             type: "text",   filterable: false, showOnCard: true },
+      { id: "brand",        name: "Brand",        desc: "Card subtitle",          type: "text",   filterable: false, showOnCard: true },
+      { id: "price",        name: "Price",        desc: "₹ min / max",            type: "range",  filterable: true,  showOnCard: true },
+      { id: "category",     name: "Category",     desc: "Chip field",             type: "choice", filterable: true,  showOnCard: true, options: [] },
+      { id: "availability", name: "Availability", desc: "Chip field",             type: "choice", filterable: true,  showOnCard: true, options: ["In stock", "Pre-order"] },
+      { id: "url",          name: "Product URL",  desc: "“View product” button",  type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: "brand", price: "price", chip1: "category", chip2: "availability", chip3: null, link: "url" },
+    linkLabel: "View product",
+  },
+  rentals: {
+    id: "rentals",
+    label: "Rentals",
+    catalogName: "Kylo Rentals",
+    itemNoun: ["property", "properties"],
+    fields: [
+      { id: "image",      name: "Image",          desc: "Property photo",          type: "image",  filterable: false, showOnCard: true },
+      { id: "name",       name: "Property name",  desc: "Card title",              type: "text",   filterable: false, showOnCard: true },
+      { id: "price",      name: "Rent",           desc: "₹ min / max per month",   type: "range",  filterable: true,  showOnCard: true },
+      { id: "bhk",        name: "BHK",            desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: ["1 RK", "1 BHK", "2 BHK", "3 BHK", "4 BHK"] },
+      { id: "locality",   name: "Locality",       desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: [] },
+      { id: "furnishing", name: "Furnishing",     desc: "Chip field",              type: "choice", filterable: true,  showOnCard: true, options: ["Unfurnished", "Semi-furnished", "Fully furnished"] },
+      { id: "available",  name: "Available from", desc: "Chip field",              type: "text",   filterable: false, showOnCard: true },
+      { id: "url",        name: "Property URL",   desc: "“View property” button",  type: "link",   filterable: false, showOnCard: true },
+    ],
+    items: [],
+    cardSlots: { image: "image", title: "name", subtitle: null, price: "price", chip1: "bhk", chip2: "locality", chip3: "furnishing", link: "url" },
+    linkLabel: "View property",
   },
   custom: {
     id: "custom",
@@ -105,15 +233,39 @@ export const TEMPLATES = {
     ],
     items: [],
     cardSlots: { image: "image", title: "name", subtitle: null, price: "price", chip1: null, chip2: null, chip3: null, link: "url" },
-    previewLine: "Here are the closest matches from your catalog:",
     linkLabel: "View item",
   },
+};
+
+// One half of a range value with the field's unit applied. Purely numeric
+// values get digit grouping + the symbol ("18500" → "₹18,500"); textual
+// values ("78 lakhs") pass through untouched — mirrors the backend's
+// format_range_half so widget, preview and table always agree.
+const formatRangeHalf = (field, half) => {
+  const s = String(half ?? "").trim();
+  if (!s) return s;
+  const sym = String(field.unit?.symbol || "").trim();
+  const position = field.unit?.position || "prefix";
+  // Value already carries the symbol ("₹2Cr") → owner formatted it.
+  if (sym && s.toLowerCase().includes(sym.toLowerCase())) return s;
+  const n = Number(s.replace(/,/g, ""));
+  if (!Number.isFinite(n)) {
+    // Semi-numeric ("6 cr", "95 Lakh Onwards") still gets a PREFIX symbol;
+    // suffix units only fit pure numbers; "Price on request" stays as-is.
+    if (sym && /^\d/.test(s) && position === "prefix") return `${sym}${s}`;
+    return s;
+  }
+  const num = n.toLocaleString("en-IN");
+  if (!sym) return num;
+  return position === "suffix" ? `${num} ${sym}` : `${sym}${num}`;
 };
 
 // Display helper — one place that knows how each field type renders as text.
 export const formatValue = (field, v) => {
   if (v == null || v === "") return "—";
-  if (field.type === "range")  return `${v.min} – ${v.max}`;
+  if (field.type === "range") {
+    return `${formatRangeHalf(field, v.min)} – ${formatRangeHalf(field, v.max)}`.replace(/^ – | – $/, "");
+  }
   if (field.type === "choice") return Array.isArray(v) ? v.join(", ") : String(v);
   return String(v);
 };
