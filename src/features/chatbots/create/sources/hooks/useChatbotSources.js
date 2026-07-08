@@ -14,9 +14,11 @@ import {
   listKnowledgeSources,
   createWebsiteCrawl,
   uploadDocumentSource,
-  deleteKnowledgeSource,
   recrawlKnowledgeSource,
-  updateKnowledgeSource,
+  detachSource,
+  attachSource,
+  setAttachmentActive,
+  listLibrary,
 } from "@/services/sourcesService";
 
 const POLL_INTERVAL_MS = 3000;
@@ -32,7 +34,15 @@ export default function useChatbotSources(chatbotId) {
     if (!chatbotId) return [];
     try {
       const data = await listKnowledgeSources({ chatbot: chatbotId });
-      const list = Array.isArray(data) ? data : data?.results || [];
+      let list = Array.isArray(data) ? data : data?.results || [];
+      // Library refactor: the pause that matters here is THIS bot's
+      // attachment (attachment_active), not the source-global is_active.
+      // Normalize onto is_active so every downstream row/status keeps
+      // working unchanged.
+      list = list.map((s) => ({
+        ...s,
+        is_active: s.attachment_active != null ? s.attachment_active : s.is_active,
+      }));
       setSources(list);
       setError(null);
       return list;
@@ -95,16 +105,29 @@ export default function useChatbotSources(chatbotId) {
   }, [chatbotId, fetchSources]);
 
   const removeSource = useCallback(async (sourceId) => {
+    // DETACH, not delete — the source stays in the account Library.
     // Optimistic — pull it from the list immediately, restore on failure.
     const prev = sources;
     setSources((cur) => cur.filter((s) => s.id !== sourceId));
     try {
-      await deleteKnowledgeSource(sourceId);
+      await detachSource(sourceId, chatbotId);
     } catch (err) {
       setSources(prev);
       throw err;
     }
-  }, [sources]);
+  }, [sources, chatbotId]);
+
+  // Attach existing library sources — instant, no retraining.
+  const attachExisting = useCallback(async (sourceIds) => {
+    await Promise.all(sourceIds.map((id) => attachSource(id, chatbotId)));
+    await fetchSources();
+  }, [chatbotId, fetchSources]);
+
+  // Library rows not yet attached to this bot (for the reuse picker) plus
+  // everything (for duplicate-URL interception on add).
+  const fetchLibrary = useCallback(async () => {
+    return listLibrary({ chatbot: chatbotId });
+  }, [chatbotId]);
 
   const recrawlSource = useCallback(async (sourceId) => {
     try {
@@ -117,21 +140,23 @@ export default function useChatbotSources(chatbotId) {
   }, [fetchSources]);
 
   const toggleActive = useCallback(async (sourceId, isActive) => {
+    // Per-attachment pause: silencing this source for THIS bot only.
     const prev = sources;
     setSources((cur) => cur.map((s) =>
       s.id === sourceId ? { ...s, is_active: isActive } : s));
     try {
-      await updateKnowledgeSource(sourceId, { is_active: isActive });
+      await setAttachmentActive(sourceId, chatbotId, isActive);
     } catch (err) {
       setSources(prev);
       throw err;
     }
-  }, [sources]);
+  }, [sources, chatbotId]);
 
   return {
     sources, loading, error,
     refresh: fetchSources,
     addWebsite, addDocument,
     removeSource, recrawlSource, toggleActive,
+    attachExisting, fetchLibrary,
   };
 }

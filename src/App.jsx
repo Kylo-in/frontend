@@ -31,6 +31,7 @@ const Leads         = lazy(() => import("./features/leads/LeadsPage"));
 const Analytics     = lazy(() => import("./features/analytics/AnalyticsPage"));
 const Team          = lazy(() => import("./features/team/TeamPage"));
 const Catalog       = lazy(() => import("./features/catalog/CatalogPage"));
+const Library       = lazy(() => import("./features/library/LibraryPage"));
 const Integrations  = lazy(() => import("./features/integrations/IntegrationsPage"));
 const Sources       = lazy(() => import("./features/sources/SourcesPage"));
 const AcceptInvite  = lazy(() => import("./features/invite/AcceptInvitePage"));
@@ -161,6 +162,7 @@ export default function App() {
                     <Route path="profile"        element={<ErrorBoundary><Profile /></ErrorBoundary>} />
                     <Route path="team"           element={<ErrorBoundary><Team /></ErrorBoundary>} />
                     <Route path="catalog"        element={<ErrorBoundary><Catalog /></ErrorBoundary>} />
+                    <Route path="library"        element={<ErrorBoundary><Library /></ErrorBoundary>} />
                     <Route path="integrations"   element={<ErrorBoundary><Integrations /></ErrorBoundary>} />
                     <Route path="chatbots"       element={<ErrorBoundary><Chatbots /></ErrorBoundary>} />
                     <Route path="conversations"  element={<ErrorBoundary><FeatureGate feature="conversations" title="Conversations is a paid feature" blurb="See and handle every visitor chat across your agents in one inbox. Upgrade to unlock the conversation inbox." perks={["Unified inbox across all agents", "Live takeover & agent replies", "Ratings and filters"]}><Conversations /></FeatureGate></ErrorBoundary>} />

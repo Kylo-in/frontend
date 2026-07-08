@@ -108,3 +108,41 @@ export const uploadDocumentSource = async (file, { chatbot, title, onUploadProgr
   );
   return response.data;
 };
+
+// ── Library (account-wide sources, attach/detach) ─────────────────────────
+
+// Every trained source in the account, with used-by agents. Pass `chatbot`
+// to also get an `attached` flag per row (for the reuse picker).
+export const listLibrary = async ({ chatbot } = {}) => {
+  const response = await kyloAPI.get("/knowledgebase/knowledge-sources/library/", {
+    params: params({ chatbot }),
+  });
+  return response.data?.sources || [];
+};
+
+// Attach an existing library source to a bot — instant, no retraining.
+export const attachSource = async (sourceId, chatbotId) => {
+  const response = await kyloAPI.post(
+    `/knowledgebase/knowledge-sources/${sourceId}/attach/`,
+    { chatbot_id: chatbotId },
+  );
+  return response.data;
+};
+
+// Detach from a bot — the source stays in the Library.
+export const detachSource = async (sourceId, chatbotId) => {
+  const response = await kyloAPI.post(
+    `/knowledgebase/knowledge-sources/${sourceId}/detach/`,
+    { chatbot_id: chatbotId },
+  );
+  return response.data;
+};
+
+// Per-attachment pause: mute a source for ONE bot without touching others.
+export const setAttachmentActive = async (sourceId, chatbotId, isActive) => {
+  const response = await kyloAPI.patch(
+    `/knowledgebase/knowledge-sources/${sourceId}/attachment/`,
+    { chatbot_id: chatbotId, is_active: isActive },
+  );
+  return response.data;
+};
