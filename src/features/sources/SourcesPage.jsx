@@ -14,6 +14,7 @@ import {
   Clock, ChevronDown, X, ExternalLink,
   UploadCloud, File as FileIcon, Pause, Play, Info,
   Search, Database, Loader2, Pencil, Lock, Sparkles, ArrowRight,
+  LibraryBig,
 } from "lucide-react";
 
 import {
@@ -26,6 +27,10 @@ import {
   updateKnowledgeSource,
   createTextSource,
   updateTextSource,
+  detachSource,
+  attachSource,
+  setAttachmentActive,
+  listLibrary,
 } from "../../services/sourcesService";
 import { toast } from "@/lib/toast";
 import { confirm } from "@/lib/confirm";
@@ -34,6 +39,7 @@ import { useSubscription } from "@/context/SubscriptionContext";
 import UpgradeModal from "../chatbots/list/components/UpgradeModal";
 import { tokens as kyloTokens } from "@/tokens";
 import { ChatbotContext } from "../layout/CreateChatbotLayout";
+import ReusePickerModal from "../chatbots/create/sources/components/ReusePickerModal";
 import { TabHeader, TabBody } from "../chatbots/_shared";
 import { Button } from "../chatbots/_shared/forms";
 import useChatbotBuild from "../chatbots/create/step2/hooks/useChatbotBuild";
@@ -133,7 +139,9 @@ function mapSource(ks) {
     name:        ks.title || doc?.file_name || "Untitled source",
     url:         ks.website_crawl?.base_url || null,
     status:      deriveStatus(ks),
-    isActive:    ks.is_active !== false,
+    // Library refactor: the pause that matters on this tab is THIS bot's
+    // attachment (attachment_active), not the source-global flag.
+    isActive:    ks.attachment_active != null ? !!ks.attachment_active : ks.is_active !== false,
     pages:       ks.website_crawl?.pages_count ?? ks.website_crawl?.pages_crawled ?? doc?.page_count ?? 0,
     tokens:      tokensLabel(effectiveTokens),
     tokensRaw:   effectiveTokens,
@@ -1860,6 +1868,7 @@ export default function SourcesPage() {
   const [recrawling, setRecrawling] = useState({});
   const [editSource, setEditSource] = useState(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [showReuse,  setShowReuse]  = useState(false);
 
   // Free tier ships max_documents=0 — document upload + paste text are both
   // gated behind the documents cap, so a 0 cap means "feature not in plan".
@@ -1926,22 +1935,34 @@ export default function SourcesPage() {
     [filtered]
   );
 
+  // DETACH — removes this agent's link only. The trained source (and its
+  // embeddings) stays in the account Library; deleting for good happens on
+  // the Library page, which warns about every agent still using it.
   const handleDelete = async (id) => {
-    if (!(await confirm({
-      title: "Delete this source?",
-      message: "Its content and embeddings will be removed.",
-      confirmLabel: "Delete",
-    }))) return;
     const prev = sources;
     setSources(prev.filter(s => s.id !== id));
     try {
-      await deleteKnowledgeSource(id);
-      toast.success("Source deleted.");
+      await detachSource(id, chatbotId);
+      toast.success("Removed from this agent. Still in your Library.");
     } catch {
       setSources(prev);
-      toast.error("Could not delete source.");
+      toast.error("Could not detach source.");
     }
   };
+
+  // Attach existing library sources — instant, no retraining.
+  const handleAttach = async (sourceIds) => {
+    try {
+      await Promise.all(sourceIds.map((sid) => attachSource(sid, chatbotId)));
+      toast.success("Attached — ready immediately, no retraining needed.");
+      reload();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Couldn't attach the source.");
+      throw e;
+    }
+  };
+
+  const fetchLibrary = async () => listLibrary({ chatbot: chatbotId });
 
   const handleCreated = (created) => {
     if (created) {
@@ -1976,8 +1997,9 @@ export default function SourcesPage() {
     const prev = sources;
     setSources(prev.map(s => s.id === source.id ? { ...s, isActive: wantActive, status: wantActive ? (s.status === "paused" ? "ready" : s.status) : "paused" } : s));
     try {
-      await updateKnowledgeSource(source.id, { is_active: wantActive });
-      toast.success(wantActive ? "Source resumed." : "Source paused. Excluded from answers until you resume it.");
+      // Per-attachment pause: silences this source for THIS agent only.
+      await setAttachmentActive(source.id, chatbotId, wantActive);
+      toast.success(wantActive ? "Source resumed." : "Source paused for this agent. Other agents using it are unaffected.");
     } catch {
       setSources(prev);
       toast.error("Could not update source.");
@@ -2079,12 +2101,13 @@ export default function SourcesPage() {
           <SourcesEmpty
             chatbotName={chatbotName}
             onAdd={openModal}
+            onReuse={() => setShowReuse(true)}
             error={error}
             docsLocked={docsLocked}
           />
         ) : (
           <>
-            <LauncherRow onAdd={openModal} docsLocked={docsLocked} />
+            <LauncherRow onAdd={openModal} onReuse={() => setShowReuse(true)} docsLocked={docsLocked} />
 
             <div style={{
               background: "var(--surface)",
@@ -2138,6 +2161,15 @@ export default function SourcesPage() {
           defaultTab={modalTab}
           docsLocked={docsLocked}
           onUpgrade={() => { setShowModal(false); setUpgradeOpen(true); }}
+        />
+      )}
+
+      {showReuse && (
+        <ReusePickerModal
+          fetchLibrary={fetchLibrary}
+          onAttach={handleAttach}
+          onClose={() => setShowReuse(false)}
+          onAddNew={() => { setModalTab("website"); setShowModal(true); }}
         />
       )}
 
@@ -2279,14 +2311,20 @@ function SourceTypeCard({ icon: Icon, title, sub, onClick, disabled, locked = fa
   );
 }
 
-function LauncherRow({ onAdd, docsLocked = false }) {
+function LauncherRow({ onAdd, onReuse, docsLocked = false }) {
   return (
     <div style={{
       display: "grid",
-      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+      gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
       gap: 14,
       marginBottom: 20,
     }}>
+      <SourceTypeCard
+        icon={LibraryBig}
+        title="Reuse from Library"
+        sub="Attach a trained source — instant"
+        onClick={onReuse}
+      />
       <SourceTypeCard
         icon={Globe}
         title="Crawl a website"
@@ -2314,7 +2352,7 @@ function LauncherRow({ onAdd, docsLocked = false }) {
 // Empty state — hero icon over ambient rings, then the same three
 // launcher cards inset inside the card so users land on one obvious
 // next action.
-function SourcesEmpty({ chatbotName, onAdd, error, docsLocked = false }) {
+function SourcesEmpty({ chatbotName, onAdd, onReuse, error, docsLocked = false }) {
   return (
     <div style={{
       position: "relative",
@@ -2404,6 +2442,24 @@ function SourcesEmpty({ chatbotName, onAdd, error, docsLocked = false }) {
           locked={docsLocked}
         />
       </div>
+
+      {/* Returning owners with a stocked Library skip training entirely. */}
+      {onReuse && (
+        <div style={{ textAlign: "center", marginTop: 16, position: "relative" }}>
+          <button
+            type="button"
+            onClick={onReuse}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 7,
+              border: "1px solid var(--hairline)", background: "var(--surface)",
+              borderRadius: 10, padding: "9px 16px", cursor: "pointer",
+              fontSize: 13, fontWeight: 700, fontFamily: "inherit", color: "var(--accent)",
+            }}
+          >
+            <LibraryBig size={14} /> Reuse from Library — instant, no training
+          </button>
+        </div>
+      )}
     </div>
   );
 }

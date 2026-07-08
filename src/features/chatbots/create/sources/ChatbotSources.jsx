@@ -34,7 +34,7 @@ import React, { useContext, useMemo, useState } from "react";
 import {
   Globe, FileText, RefreshCw, Trash2,
   CheckCircle2, Pause, Database,
-  Type, Loader2,
+  Type, Loader2, LibraryBig,
 } from "lucide-react";
 
 import { TabHeader, TabBody, SectionCard } from "../../_shared";
@@ -43,7 +43,9 @@ import { tokens } from "@/tokens";
 
 import useChatbotSources from "./hooks/useChatbotSources";
 import AddSourceModal from "./components/AddSourceModal";
+import ReusePickerModal from "./components/ReusePickerModal";
 import { confirm } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 
 const primary = tokens.primary;
 
@@ -288,14 +290,20 @@ function SourceTypeCard({ icon: Icon, title, sub, onClick, disabled }) {
   );
 }
 
-function LauncherRow({ onAdd }) {
+function LauncherRow({ onAdd, onReuse }) {
   return (
     <div style={{
       display: "grid",
-      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+      gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
       gap: 14,
       marginBottom: 20,
     }}>
+      <SourceTypeCard
+        icon={LibraryBig}
+        title="Reuse from Library"
+        sub="Attach a trained source — instant"
+        onClick={onReuse}
+      />
       <SourceTypeCard
         icon={Globe}
         title="Crawl a website"
@@ -436,7 +444,7 @@ function RowAction({ label, icon: Icon, onClick, disabled, danger }) {
 }
 
 // ── Empty state ──────────────────────────────────────────────────────────
-function SourcesEmpty({ onAdd }) {
+function SourcesEmpty({ onAdd, onReuse }) {
   return (
     <div style={{
       position: "relative",
@@ -524,6 +532,24 @@ function SourcesEmpty({ onAdd }) {
           disabled
         />
       </div>
+
+      {/* Returning owners with a stocked Library skip training entirely. */}
+      {onReuse && (
+        <div style={{ textAlign: "center", marginTop: 16, position: "relative" }}>
+          <button
+            type="button"
+            onClick={onReuse}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 7,
+              border: "1px solid var(--hairline)", background: "var(--surface)",
+              borderRadius: 10, padding: "9px 16px", cursor: "pointer",
+              fontSize: 13, fontWeight: 700, fontFamily: "inherit", color: "var(--accent)",
+            }}
+          >
+            <LibraryBig size={14} /> Reuse from Library — instant, no training
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -558,10 +584,12 @@ export default function ChatbotSources() {
     sources, loading, error,
     addWebsite, addDocument,
     removeSource, recrawlSource, toggleActive,
+    attachExisting, fetchLibrary,
   } = useChatbotSources(chatbotId);
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [showModal, setShowModal]   = useState(false);
+  const [showReuse, setShowReuse]   = useState(false);
   const [modalInitialTab, setModalInitialTab] = useState("website");
   const [rowBusy, setRowBusy]       = useState(null);
 
@@ -591,17 +619,65 @@ export default function ChatbotSources() {
     ? "Ground answers in your own content."
     : `${counts.n} source${counts.n === 1 ? "" : "s"} · ${counts.words} active words`;
 
+  // DETACH — removes this agent's link only; the trained source stays in
+  // the account Library (deleting for good happens on the Library page).
   const handleDelete = async (source) => {
-    if (!(await confirm({
-      title: `Delete "${sourceDisplayName(source)}"?`,
-      message: "This removes its embeddings and cannot be undone.",
-      confirmLabel: "Delete",
-    }))) return;
     setRowBusy(source.id);
     try {
       await removeSource(source.id);
+      toast.success("Removed from this agent. Still in your Library.");
       refreshMode?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Couldn't detach the source.");
     } finally { setRowBusy(null); }
+  };
+
+  const handleAttach = async (sourceIds) => {
+    try {
+      await attachExisting(sourceIds);
+      toast.success("Attached — ready immediately, no retraining needed.");
+      refreshMode?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Couldn't attach the source.");
+      throw e;
+    }
+  };
+
+  // Duplicate-URL interception: if the account already trained this site,
+  // offer the instant attach instead of a second crawl (which would burn
+  // quota on identical content).
+  const handleAddWebsite = async (args) => {
+    try {
+      const host = new URL(/^https?:\/\//i.test(args.url) ? args.url : `https://${args.url}`)
+        .hostname.replace(/^www\./i, "").toLowerCase();
+      const library = await fetchLibrary();
+      const existing = library.find((s) => {
+        if (s.source_type !== "website" || !s.url || !s.is_indexed) return false;
+        try {
+          return new URL(s.url).hostname.replace(/^www\./i, "").toLowerCase() === host;
+        } catch { return false; }
+      });
+      if (existing && !existing.attached) {
+        const attachInstead = await confirm({
+          title: "This site is already in your Library",
+          message: `"${existing.title}" is already trained${existing.pages ? ` (${existing.pages} pages)` : ""}. Attach it instantly instead of crawling again? You can refresh it from the Library if it's stale.`,
+          confirmLabel: "Attach existing",
+          cancelLabel: "Crawl anyway",
+        });
+        if (attachInstead) {
+          await handleAttach([existing.id]);
+          return;
+        }
+      } else if (existing && existing.attached) {
+        toast.info?.("This site is already attached to this agent.") ||
+          toast.success("This site is already attached to this agent.");
+        return;
+      }
+    } catch {
+      // Interception is best-effort — never block a legitimate crawl on it.
+    }
+    await addWebsite(args);
+    refreshMode?.();
   };
 
   const handleRecrawl = async (source) => {
@@ -635,10 +711,10 @@ export default function ChatbotSources() {
         {loading ? (
           <SourcesSkeleton />
         ) : sources.length === 0 ? (
-          <SourcesEmpty onAdd={openAddSource} />
+          <SourcesEmpty onAdd={openAddSource} onReuse={() => setShowReuse(true)} />
         ) : (
           <>
-            <LauncherRow onAdd={openAddSource} />
+            <LauncherRow onAdd={openAddSource} onReuse={() => setShowReuse(true)} />
 
             <SectionCard padding="0">
               {/* Column header strip — minimal two-column "SOURCE / STATUS"
@@ -687,8 +763,17 @@ export default function ChatbotSources() {
         <AddSourceModal
           initialTab={modalInitialTab}
           onClose={() => setShowModal(false)}
-          onAddWebsite={async (args) => { await addWebsite(args); refreshMode?.(); }}
+          onAddWebsite={handleAddWebsite}
           onAddDocument={async (file, opts) => { await addDocument(file, opts); refreshMode?.(); }}
+        />
+      )}
+
+      {showReuse && (
+        <ReusePickerModal
+          fetchLibrary={fetchLibrary}
+          onAttach={handleAttach}
+          onClose={() => setShowReuse(false)}
+          onAddNew={() => openAddSource("website")}
         />
       )}
     </>
