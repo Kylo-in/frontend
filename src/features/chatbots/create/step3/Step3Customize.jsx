@@ -77,8 +77,14 @@ const LAUNCHER_ICONS = [
 ];
 
 const POSITIONS = [
-  { value: "bottom-right", label: "Bottom right" },
   { value: "bottom-left",  label: "Bottom left"  },
+  { value: "bottom-right", label: "Bottom right" },
+];
+
+const THEMES = [
+  { value: "light", label: "Light" },
+  { value: "dark",  label: "Dark"  },
+  { value: "auto",  label: "Auto"  },
 ];
 
 // ── Inline UI atoms ──────────────────────────────────────────────────────────
@@ -683,13 +689,13 @@ const Step3Customize = () => {
             {/* ── Bot identity ───────────────────────────────────────────── */}
             <SectionCard
               title="Agent identity"
-              description="Name and opening message visitors see."
+              description="The name and opening message visitors see. This can be anything — it doesn't have to be unique."
             >
               <label style={{
                 display: "block", fontSize: 12.5, fontWeight: 600,
                 color: "var(--ink-600)", marginBottom: 6,
               }}>
-                Bot name
+                Assistant name
               </label>
               <input
                 type="text"
@@ -737,6 +743,24 @@ const Step3Customize = () => {
             </SectionCard>
 
             {/* ── Launcher icon ──────────────────────────────────────────── */}
+            {/* ── Theme ──────────────────────────────────────────────────── */}
+            <SectionCard
+              title="Theme"
+              description="Auto matches each visitor's system / site dark mode automatically."
+            >
+              <div role="radiogroup" aria-label="Theme" style={{ display: "flex", gap: 8 }}>
+                {THEMES.map(({ value, label }) => (
+                  <Pill
+                    key={value}
+                    active={(config.theme || "light") === value}
+                    onClick={() => handleConfigChange("theme", value)}
+                  >
+                    {label}
+                  </Pill>
+                ))}
+              </div>
+            </SectionCard>
+
             <SectionCard
               title="Launcher icon"
               description="The icon on the floating chat button."

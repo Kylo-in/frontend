@@ -19,7 +19,8 @@
 //   </WidgetFrame>
 
 import React from "react";
-import { Bot, ChevronRight } from "lucide-react";
+import { Bot, Send } from "lucide-react";
+import faviconUrl from "../../assets/favicon.png";
 
 const ACCENT_GRADIENT =
   "linear-gradient(135deg, var(--accent) 0%, var(--accent-600, var(--accent)) 100%)";
@@ -36,6 +37,18 @@ function Avatar({ size }) {
     }}>
       <Bot size={Math.round(size * 0.48)} color="#fefce8" />
     </span>
+  );
+}
+
+// Kylo brand mark — the actual favicon, so it matches the browser-tab logo.
+function KyloMark({ size = 14 }) {
+  return (
+    <img
+      src={faviconUrl}
+      alt="Kylo"
+      // Desaturated so the mark reads as the same muted grey as the text.
+      style={{ display: "block", height: size, width: "auto", flexShrink: 0, borderRadius: 3, filter: "grayscale(1) opacity(0.7)" }}
+    />
   );
 }
 
@@ -88,7 +101,7 @@ export default function WidgetFrame({
             background: ACCENT_GRADIENT,
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            <ChevronRight size={18} color="#fff" />
+            <Send size={16} color="#fff" />
           </span>
         </div>
       </div>
@@ -96,10 +109,12 @@ export default function WidgetFrame({
       {/* Branding footer */}
       {showBranding && (
         <div style={{
-          textAlign: "center", fontSize: 12, fontWeight: 500, color: "var(--ink-400)",
+          display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+          fontSize: 12, fontWeight: 500, color: "var(--ink-400)",
           padding: "10px 0 12px", borderTop: "1px solid var(--hairline)", background: "var(--surface)",
         }}>
-          Powered by <span style={{ color: "var(--accent-600, var(--accent))", fontWeight: 600 }}>Kylo</span>
+          <KyloMark size={14} />
+          <span>Powered by <a href="https://kylo.in" target="_blank" rel="noopener noreferrer" style={{ color: "var(--ink-400)", fontWeight: 600, textDecoration: "none" }}>Kylo</a></span>
         </div>
       )}
     </div>

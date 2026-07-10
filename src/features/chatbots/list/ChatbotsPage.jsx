@@ -109,7 +109,10 @@ export default function Dashboard() {
 
     setIsCreating(true);
     try {
-      // Auto-suffix to dodge collisions with existing (alive) bots.
+      // Auto-suffix ONLY the system-generated default name (blank/quick
+      // create) to dodge collisions. A name the user typed is sent as-is so
+      // the backend uniqueness check surfaces a clear "name taken" error
+      // instead of us silently renaming their agent behind their back.
       const taken = new Set(chatbots.map(b => b.name));
       const uniqueName = (base) => {
         if (!taken.has(base)) return base;
@@ -125,7 +128,6 @@ export default function Dashboard() {
         model:       "gpt-5-nano",
       };
       const payload = { ...defaults, ...(override || {}) };
-      if (override?.name) payload.name = uniqueName(override.name);
 
       const bot = await createChatbot(payload);
       // Identity tab was retired — drop the user straight into Appearance,
@@ -210,6 +212,7 @@ export default function Dashboard() {
       )}
       {showTemplatePicker && (
         <TemplatePickerModal
+          existingNames={chatbots.map((b) => b.name)}
           onClose={() => setShowTemplatePicker(false)}
           onCreate={(payload) => handleCreate(payload)}
           onStartBlank={() => handleCreate()}
@@ -453,10 +456,12 @@ function ChatbotsScreen({ bots, userName, isCreating, onCreate, onOpenBot, onDel
   const savedHours = Math.round((autoResolved * 4) / 60);   // ~4 min handle time
   const savedMoney = autoResolved * 35;                      // ~₹35 / chat
 
-  // ── Sorted bots (most recent first) ────────────────────────────────
+  // ── Sorted bots (newest CREATED first) ─────────────────────────────
+  // Order by creation date, not updated_at, so editing an agent never
+  // reshuffles the grid — the sequence stays stable (newest → oldest).
   const sortedBots = [...bots].sort((a, b) => {
-    const at = a.updated_at || a.created_at || 0;
-    const bt = b.updated_at || b.created_at || 0;
+    const at = a.created_at || 0;
+    const bt = b.created_at || 0;
     return new Date(bt) - new Date(at);
   });
 

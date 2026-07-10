@@ -94,13 +94,22 @@ function Stepper({ active = 0 }) {
   );
 }
 
-export default function TemplatePickerModal({ onClose, onCreate }) {
+export default function TemplatePickerModal({ onClose, onCreate, existingNames = [] }) {
   const [selectedKey, setSelectedKey] = useState(PRESETS[0].key);
   const [instructions, setInstructions] = useState(PRESETS[0].instructions);
   const [name, setName] = useState(PRESETS[0].name);
   const [nameTouched, setNameTouched] = useState(false);
 
   const preset = PRESETS.find((p) => p.key === selectedKey) || PRESETS[0];
+
+  // Case-insensitive, trimmed set of names already in use so we can flag a
+  // collision inline (the backend enforces the same rule authoritatively).
+  const takenSet = React.useMemo(
+    () => new Set(existingNames.map((n) => (n || "").trim().toLowerCase())),
+    [existingNames],
+  );
+  const finalName = name.trim() || preset.name;
+  const nameTaken = takenSet.has(finalName.toLowerCase());
 
   const pickPreset = (p) => {
     setSelectedKey(p.key);
@@ -109,7 +118,7 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
   };
 
   const handleContinue = () => {
-    const finalName = name.trim() || preset.name;
+    if (nameTaken) return;                       // guard: block known collisions
     const instr = instructions.trim();
     const payload = {
       name: finalName,
@@ -122,7 +131,7 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
     onClose();
   };
 
-  const canContinue = !!(name.trim() || instructions.trim());
+  const canContinue = !!(name.trim() || instructions.trim()) && !nameTaken;
 
   return (
     <div
@@ -154,16 +163,22 @@ export default function TemplatePickerModal({ onClose, onCreate }) {
           <label htmlFor="bot-name" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ink-900)", marginBottom: 8 }}>
             What should we call this agent?
           </label>
-          <div style={{ display: "flex", alignItems: "center", background: "var(--surface)", border: "1px solid var(--hairline-2)", borderRadius: 11, marginBottom: 22 }}>
-            <Bot size={15} style={{ marginLeft: 13, color: "var(--ink-400)" }} />
+          <div style={{ display: "flex", alignItems: "center", background: "var(--surface)", border: `1px solid ${nameTaken ? "var(--danger, #DC2626)" : "var(--hairline-2)"}`, borderRadius: 11, marginBottom: nameTaken ? 6 : 22 }}>
+            <Bot size={15} style={{ marginLeft: 13, color: nameTaken ? "var(--danger, #DC2626)" : "var(--ink-400)" }} />
             <input
               id="bot-name"
               value={name}
               onChange={(e) => { setName(e.target.value); setNameTouched(true); }}
               placeholder="e.g. Support Assistant"
+              aria-invalid={nameTaken}
               style={{ flex: 1, padding: "11px 12px", fontSize: 14, background: "transparent", border: "none", outline: "none", color: "var(--ink-900)" }}
             />
           </div>
+          {nameTaken && (
+            <p role="alert" style={{ margin: "0 0 18px", fontSize: 12.5, fontWeight: 500, color: "var(--danger, #DC2626)" }}>
+              You already have an agent named “{finalName}”. Pick a different name.
+            </p>
+          )}
 
           {/* Intent presets */}
           <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: "var(--ink-900)" }}>What should this agent do?</p>

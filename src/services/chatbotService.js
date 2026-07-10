@@ -100,7 +100,7 @@ export const addWebsiteToChatbot = async (chatbotId, payload) => {
   return response.data;
 };
 
-export const discoverWebsite = async (chatbotId, url, maxUrls = 200) => {
+export const discoverWebsite = async (chatbotId, url, maxUrls = 10000) => {
   const response = await kyloAPI.post(
     `/chatbots/chatbot/${chatbotId}/discover/`,
     { url, max_urls: maxUrls }
