@@ -14,7 +14,7 @@ import {
   Clock, ChevronDown, X, ExternalLink,
   UploadCloud, File as FileIcon, Pause, Play, Info,
   Search, Database, Loader2, Pencil, Lock, Sparkles, ArrowRight,
-  LibraryBig,
+  LibraryBig, Unlink,
 } from "lucide-react";
 
 import {
@@ -1767,7 +1767,7 @@ function SourceRow({ source, onDelete, onRecrawl, onTogglePause, onAddPages, onE
               <Pencil size={13} />
             </ActionBtn>
           )}
-          <ActionBtn onClick={() => onDelete(source.id)} title="Delete" danger>
+          <ActionBtn onClick={() => onDelete(source)} title="Remove or delete…" danger>
             <Trash2 size={13} />
           </ActionBtn>
         </div>
@@ -1776,6 +1776,89 @@ function SourceRow({ source, onDelete, onRecrawl, onTogglePause, onAddPages, onE
         <StatusPill source={source} />
       </div>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+    </div>
+  );
+}
+
+// Remove-or-delete chooser. Opened from a source row's trash action. Presents
+// the two distinct outcomes explicitly instead of silently doing one:
+//   • Remove from this agent → detach (source stays in the Library)
+//   • Delete permanently     → deleteKnowledgeSource (gone for every agent)
+const rodOptionCard = (danger) => ({
+  display: "flex", alignItems: "center", gap: 11, width: "100%",
+  padding: "12px 14px", borderRadius: 12, textAlign: "left",
+  border: `1px solid ${danger ? "#FECDCA" : "var(--hairline-2, #E5E7EB)"}`,
+  background: danger ? "#FFFBFA" : "var(--surface, #fff)",
+  cursor: "pointer",
+});
+
+function RemoveOrDeleteModal({ source, busy, onRemove, onDelete, onClose }) {
+  if (!source) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}
+      style={{
+        position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)",
+        zIndex: 60, display: "flex", alignItems: "center",
+        justifyContent: "center", padding: 24,
+      }}
+    >
+      <div style={{
+        background: "var(--surface, #fff)", borderRadius: 16, width: "100%",
+        maxWidth: 460, boxShadow: "var(--shadow-lg, 0 20px 50px rgba(0,0,0,0.25))",
+        overflow: "hidden",
+      }}>
+        <div style={{ padding: "20px 22px 6px" }}>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--ink-900, #111827)" }}>
+            Remove “{source.name}”?
+          </h3>
+          <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, color: "var(--ink-600, #4B5563)" }}>
+            Pick how far this goes.
+          </p>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 22px 18px" }}>
+          <button type="button" disabled={busy} onClick={() => onRemove(source.id)} style={rodOptionCard(false)}>
+            <Unlink size={17} color="var(--ink-500, #6B7280)" style={{ flexShrink: 0 }} />
+            <span>
+              <span style={{ display: "block", fontSize: 13.5, fontWeight: 600, color: "var(--ink-900, #111827)" }}>
+                Remove from this agent
+              </span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--ink-500, #6B7280)" }}>
+                Unlinks it here only. Stays in your Library and any other agents using it.
+              </span>
+            </span>
+          </button>
+
+          <button type="button" disabled={busy} onClick={() => onDelete(source.id)} style={rodOptionCard(true)}>
+            <Trash2 size={17} color="#B42318" style={{ flexShrink: 0 }} />
+            <span>
+              <span style={{ display: "block", fontSize: 13.5, fontWeight: 600, color: "#B42318" }}>
+                Delete permanently
+              </span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--ink-500, #6B7280)" }}>
+                Erases the trained content for every agent that uses it. Can’t be undone.
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 22px 18px" }}>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            style={{
+              background: "none", border: "none", fontSize: 13, fontWeight: 600,
+              color: "var(--ink-500, #6B7280)", cursor: busy ? "not-allowed" : "pointer",
+            }}
+          >
+            {busy ? "Working…" : "Cancel"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1869,15 +1952,22 @@ export default function SourcesPage() {
   const [editSource, setEditSource] = useState(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [showReuse,  setShowReuse]  = useState(false);
+  // Source pending a remove/delete decision (opens RemoveOrDeleteModal), plus
+  // an in-flight flag so the modal buttons disable while the request runs.
+  const [pendingRemove, setPendingRemove] = useState(null);
+  const [removeBusy,     setRemoveBusy]     = useState(false);
 
   // Free tier ships max_documents=0 — document upload + paste text are both
   // gated behind the documents cap, so a 0 cap means "feature not in plan".
   const { getUsage } = useSubscription();
   const docsLocked = (getUsage("documents")?.max ?? 0) === 0;
 
-  const reload = async () => {
+  // `silent` refreshes the list without the full-page skeleton — used when we
+  // just want the newest server state to appear (e.g. after the Add-source
+  // modal closes mid-build, so the in-progress source shows up right away).
+  const reload = async (silent = false) => {
     if (!chatbotId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const data = await listKnowledgeSources({ chatbot: chatbotId });
@@ -1886,7 +1976,7 @@ export default function SourcesPage() {
     } catch (err) {
       setError(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -1935,18 +2025,39 @@ export default function SourcesPage() {
     [filtered]
   );
 
-  // DETACH — removes this agent's link only. The trained source (and its
-  // embeddings) stays in the account Library; deleting for good happens on
-  // the Library page, which warns about every agent still using it.
-  const handleDelete = async (id) => {
+  // REMOVE (detach) — unlinks this agent's connection only. The trained source
+  // and its embeddings stay in the account Library for other agents.
+  const handleDetach = async (id) => {
+    setRemoveBusy(true);
     const prev = sources;
     setSources(prev.filter(s => s.id !== id));
     try {
       await detachSource(id, chatbotId);
       toast.success("Removed from this agent. Still in your Library.");
+      setPendingRemove(null);
     } catch {
       setSources(prev);
-      toast.error("Could not detach source.");
+      toast.error("Could not remove the source.");
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
+
+  // DELETE — permanent and account-wide. Erases the trained content for EVERY
+  // agent that uses it. This is the destructive option, gated by the modal.
+  const handleDeletePermanent = async (id) => {
+    setRemoveBusy(true);
+    const prev = sources;
+    setSources(prev.filter(s => s.id !== id));
+    try {
+      await deleteKnowledgeSource(id);
+      toast.success("Deleted permanently.");
+      setPendingRemove(null);
+    } catch (e) {
+      setSources(prev);
+      toast.error(e?.response?.data?.detail || "Couldn't delete the source.");
+    } finally {
+      setRemoveBusy(false);
     }
   };
 
@@ -2136,10 +2247,10 @@ export default function SourcesPage() {
                 </div>
               ) : (
                 filtered.map(s => (
-                  <SourceRow
+                  <SourceRow /* onDelete opens the remove-or-delete chooser */
                     key={s.id}
                     source={s}
-                    onDelete={handleDelete}
+                    onDelete={setPendingRemove}
                     onRecrawl={handleRecrawl}
                     onTogglePause={handleTogglePause}
                     onAddPages={handleAddPages}
@@ -2155,7 +2266,14 @@ export default function SourcesPage() {
 
       {showModal && (
         <AddSourceModal
-          onClose={() => setShowModal(false)}
+          onClose={() => {
+            setShowModal(false);
+            // A build may still be running server-side ("keeps running in the
+            // background"). Silently refresh so the in-progress source appears
+            // as a processing row instead of the empty state; the processing
+            // poll then ticks it live to done.
+            reload(true);
+          }}
           onCreated={handleCreated}
           chatbotId={chatbotId}
           defaultTab={modalTab}
@@ -2186,6 +2304,15 @@ export default function SourcesPage() {
           tokens={kyloTokens}
           reason="documents"
           onClose={() => setUpgradeOpen(false)}
+        />
+      )}
+      {pendingRemove && (
+        <RemoveOrDeleteModal
+          source={pendingRemove}
+          busy={removeBusy}
+          onRemove={handleDetach}
+          onDelete={handleDeletePermanent}
+          onClose={() => { if (!removeBusy) setPendingRemove(null); }}
         />
       )}
     </>

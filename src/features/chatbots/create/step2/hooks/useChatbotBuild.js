@@ -60,6 +60,9 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
   const [knowledgeSourceId, setKnowledgeSourceId] = useState(null);
   // Structured info from an over-the-character-limit stop (or null).
   const [limitInfo, setLimitInfo] = useState(null);
+  // Plan page-quota snapshot from the discover endpoint:
+  // {cap, used, remaining, unlimited}. Drives the "found N, plan allows M" UI.
+  const [pageLimit, setPageLimit] = useState(null);
 
   const pollRef = useRef(null);
   const onCompleteRef = useRef(onComplete);
@@ -85,16 +88,22 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
       const result = await discoverWebsite(chatbotId, url.trim());
       if (result.knowledge_source_id) setKnowledgeSourceId(result.knowledge_source_id);
       setDiscovered(result.discovered || []);
-      // Pre-select non-junk URLs by default
-      const initial = new Set(
-        (result.discovered || [])
-          .filter((d) => !d.is_junk)
-          .map((d) => d.url)
-      );
+      const pl = result.page_limit || null;
+      setPageLimit(pl);
+      // Pre-select non-junk URLs, but never more than the plan allows to be
+      // added — the user can then deselect/swap within that budget.
+      const nonJunk = (result.discovered || [])
+        .filter((d) => !d.is_junk)
+        .map((d) => d.url);
+      const cap = pl && !pl.unlimited && typeof pl.remaining === "number" ? pl.remaining : null;
+      const initial = new Set(cap != null ? nonJunk.slice(0, Math.max(0, cap)) : nonJunk);
       setSelected(initial);
       setState(STATES.SELECTING);
+      const approx = pl && pl.approx ? "~" : "";
       setMessage(
-        `Found ${result.total} pages (${result.junk_count} likely junk, pre-deselected).`
+        cap != null
+          ? `Found ${result.total} pages. Your plan allows ${approx}${cap} more (shared across all agents) — selected ${initial.size}. Deselect any you don't need.`
+          : `Found ${result.total} pages (${result.junk_count} likely junk, pre-deselected).`
       );
     } catch (err) {
       console.error("Discovery failed:", err);
@@ -214,6 +223,19 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
       setError("Select at least one page.");
       return;
     }
+    // Block client-side when the selection exceeds the plan's page budget so
+    // the user gets an instant, specific message instead of a 402 from /build.
+    if (
+      pageLimit && !pageLimit.unlimited &&
+      typeof pageLimit.remaining === "number" &&
+      selected.size > pageLimit.remaining
+    ) {
+      setError(
+        `You've selected ${selected.size} pages but your plan allows ${pageLimit.remaining} more. ` +
+        `Deselect ${selected.size - pageLimit.remaining}, or upgrade for a higher limit.`
+      );
+      return;
+    }
     setError("");
     setLimitInfo(null);
     setState(STATES.BUILDING);
@@ -240,7 +262,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
       setError(data?.detail || err.message || "Failed to start build.");
       setState(STATES.FAILED);
     }
-  }, [chatbotId, selected, startPolling]);
+  }, [chatbotId, selected, startPolling, pageLimit]);
 
   // ----------------------------------------------------------------
   // HYDRATE on mount from the server. Restores:
@@ -262,11 +284,16 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
 
         const list = Array.isArray(remote.discovered) ? remote.discovered : [];
         setDiscovered(list);
+        const pl = remote.page_limit || null;
+        setPageLimit(pl);
 
-        // Pre-select non-junk URLs only if we don't already have a selection.
+        // Pre-select non-junk URLs only if we don't already have a selection,
+        // capped to the plan's remaining page budget.
         setSelected((prev) => {
           if (prev.size > 0) return prev;
-          return new Set(list.filter((d) => !d.is_junk).map((d) => d.url));
+          const nonJunk = list.filter((d) => !d.is_junk).map((d) => d.url);
+          const cap = pl && !pl.unlimited && typeof pl.remaining === "number" ? pl.remaining : null;
+          return new Set(cap != null ? nonJunk.slice(0, Math.max(0, cap)) : nonJunk);
         });
 
         // Decide which state to land in.
@@ -334,7 +361,15 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
     setError("");
     setJobId(null);
     setLimitInfo(null);
+    setPageLimit(null);
   }, [chatbotId, stopPolling]);
+
+  // Derived plan-cap helpers for the selection UI.
+  const remaining =
+    pageLimit && !pageLimit.unlimited && typeof pageLimit.remaining === "number"
+      ? pageLimit.remaining
+      : null;
+  const overCap = remaining != null && selected.size > remaining;
 
   return {
     // state
@@ -343,6 +378,7 @@ export default function useChatbotBuild(chatbotId, onComplete = () => {}) {
     discovered, selected,
     progress, message, error, jobId,
     knowledgeSourceId, limitInfo,
+    pageLimit, remaining, overCap,
 
     // actions
     discover, build, reset,

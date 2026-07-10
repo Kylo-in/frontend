@@ -21,8 +21,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { X, MessageSquare, MessageCircle, Sparkles, Bot } from 'lucide-react';
 import { fetchPreviewToken } from '../../../../../services/chatbotService';
+
+// Mirrors the Appearance panel's LAUNCHER_ICONS and the real widget.js
+// launcher, so the preview's floating button matches the embedded widget.
+const LAUNCHER_ICON_MAP = {
+  chat: MessageSquare, bubble: MessageCircle, sparkle: Sparkles, bot: Bot,
+};
 
 import { API_BASE_URL } from "@/config/api";
 const API_BASE = API_BASE_URL;
@@ -141,57 +147,88 @@ const WidgetPreview = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalLoaded, ...Object.values(configSnapshot)]);
 
+  // Launcher preview — matches the real widget's 60px gradient button.
+  const LauncherIcon  = LAUNCHER_ICON_MAP[config.launcher_icon] || MessageSquare;
+  const launcherLeft  = config.position === 'bottom-left';
+  const launcherAccent  = config.primary_color || '#0066FF';
+  const launcherAccent2 = config.secondary_color || launcherAccent;
+
   return (
     <>
       <style>{`@keyframes wp-fade { from { opacity: 0; } to { opacity: 1; } }`}</style>
 
-      {/* ── Inline rail: chat only ──────────────────────────────────────────── */}
+      {/* ── Inline rail: spacious "on your site" canvas ─────────────────────── */}
       <div style={{
-        background: '#f8fafc',
+        background: 'var(--surface)',
         borderRadius: 16,
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--hairline)',
         overflow: 'hidden',
       }}>
         <div style={{
           padding: '12px 16px',
-          borderBottom: '1px solid #e2e8f0',
-          background: '#fff',
+          borderBottom: '1px solid var(--hairline)',
+          background: 'var(--surface)',
         }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>Live Preview</div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>Updates live as you edit</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-900)' }}>Live Preview</div>
+          <div style={{ fontSize: 11, color: 'var(--ink-500)', marginTop: 1 }}>How it appears on your site — updates live</div>
         </div>
 
-        {/* The chat is shown at the widget's real size (≈380×600) and centred,
-            so the proportions match the actual widget instead of stretching to
-            fill the rail. */}
+        {/* Dotted "website" canvas: the chat panel floats above a launcher in
+            the chosen corner, exactly like a real embed. */}
         <div style={{
-          padding: 16,
-          display: 'flex',
-          justifyContent: 'center',
-          background: '#eef2f7',
+          position: 'relative',
+          height: 'min(680px, calc(100vh - 200px))',
+          background: 'var(--surface-sunk)',
+          backgroundImage: 'radial-gradient(var(--hairline-2) 1px, transparent 1px)',
+          backgroundSize: '18px 18px',
+          overflow: 'hidden',
         }}>
           {railUrl ? (
-            <div style={{
-              width: 'min(380px, 100%)',
-              height: 'min(600px, calc(100vh - 220px))',
-              borderRadius: 16,
-              overflow: 'hidden',
-              boxShadow: '0 12px 32px rgba(15, 23, 42, 0.14)',
-              background: '#fff',
-            }}>
-              <iframe
-                key={railUrl}
-                ref={railIframeRef}
-                src={railUrl}
-                title="Widget Preview"
-                style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
-                onLoad={() => setRailLoaded(true)}
-              />
-            </div>
+            <>
+              {/* Floating chat panel */}
+              <div style={{
+                position: 'absolute',
+                bottom: 92,
+                [launcherLeft ? 'left' : 'right']: 24,
+                width: 'min(380px, calc(100% - 48px))',
+                height: 'min(560px, calc(100% - 116px))',
+                borderRadius: 16,
+                overflow: 'hidden',
+                boxShadow: '0 16px 40px rgba(15, 23, 42, 0.18)',
+                background: 'var(--surface)',
+              }}>
+                <iframe
+                  key={railUrl}
+                  ref={railIframeRef}
+                  src={railUrl}
+                  title="Widget Preview"
+                  style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
+                  onLoad={() => setRailLoaded(true)}
+                />
+              </div>
+
+              {/* Floating launcher — the real 60px button with the SELECTED icon */}
+              <div
+                title="Launcher"
+                style={{
+                  position: 'absolute',
+                  bottom: 24,
+                  [launcherLeft ? 'left' : 'right']: 24,
+                  width: 60, height: 60, borderRadius: '50%',
+                  background: `linear-gradient(135deg, ${launcherAccent} 0%, ${launcherAccent2} 100%)`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  boxShadow: '0 10px 25px rgba(15,23,42,0.35)',
+                  pointerEvents: 'none',
+                }}
+              >
+                <LauncherIcon size={26} color="#fff" strokeWidth={2} />
+              </div>
+            </>
           ) : (
             <div style={{
-              height: 300, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 13, color: '#94a3b8',
+              position: 'absolute', inset: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 13, color: 'var(--ink-400)',
             }}>
               Widget will appear here once saved
             </div>

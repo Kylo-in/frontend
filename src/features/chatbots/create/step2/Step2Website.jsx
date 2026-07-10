@@ -207,7 +207,7 @@ const DiscoveredPageRow = ({ item, isSelected, onToggle, disabled }) => {
 
 const DiscoveryList = ({
   discovered, selected, toggle, selectAll, selectNone, selectNonJunk,
-  disabled,
+  disabled, remaining = null, overCap = false, approx = false,
 }) => (
   <SectionCard>
     <div
@@ -231,6 +231,22 @@ const DiscoveryList = ({
         >
           {selected.size} / {discovered.length} selected
         </span>
+        {remaining != null && (
+          <span
+            style={{
+              fontSize: 11, fontWeight: 600,
+              color: overCap ? "#B42318" : "#0369A1",
+              backgroundColor: overCap ? "#FEF3F2" : "#F0F9FF",
+              border: `1px solid ${overCap ? "#FECDCA" : "#BAE6FD"}`,
+              borderRadius: 20, padding: "2px 10px",
+            }}
+            title="Only the pages you select are indexed, up to your plan's limit."
+          >
+            {overCap
+              ? `Plan allows ${approx ? "~" : ""}${remaining} — deselect ${selected.size - remaining}`
+              : `Plan allows ${approx ? "~" : ""}${remaining}`}
+          </span>
+        )}
       </div>
       <div style={{ display: "flex", gap: 6 }}>
         <button onClick={selectNonJunk} disabled={disabled} style={miniBtnStyle}>
@@ -287,6 +303,7 @@ export default function Step2Website() {
     url, setUrl,
     discovered, selected,
     progress, message, error,
+    pageLimit, remaining, overCap,
     discover, build: startBuild, reset,
     toggleUrl, selectAll, selectNone, selectNonJunk,
   } = build;
@@ -308,7 +325,9 @@ export default function Step2Website() {
   }, [url]);
 
   const scanDisabled = isDiscovering || isBuilding || !isValidUrl;
-  const buildDisabled = isBuilding || selected.size === 0;
+  // Block build when nothing is selected OR the selection exceeds the plan cap
+  // (the chip in DiscoveryList tells the user how many to deselect).
+  const buildDisabled = isBuilding || selected.size === 0 || overCap;
   const inputDisabled = isDiscovering || isBuilding;
 
   const handleNextStep = () => {
@@ -445,17 +464,42 @@ export default function Step2Website() {
             </div>
           </SectionCard>
 
-          {/* SELECTING — page list with checkboxes */}
+          {/* SELECTING — upfront cap alert + page list */}
           {isSelecting && discovered.length > 0 && (
-            <DiscoveryList
-              discovered={discovered}
-              selected={selected}
-              toggle={toggleUrl}
-              selectAll={selectAll}
-              selectNone={selectNone}
-              selectNonJunk={selectNonJunk}
-              disabled={false}
-            />
+            <>
+              {remaining != null && discovered.length > remaining && (
+                <div
+                  role="status"
+                  style={{
+                    display: "flex", flexDirection: "column", gap: 4,
+                    padding: "12px 16px", marginBottom: 12, borderRadius: 12,
+                    background: "#FFFAEB", border: "1px solid #FEDF89",
+                    color: "#B54708", fontSize: 13,
+                  }}
+                >
+                  <span style={{ fontWeight: 700 }}>
+                    We found {discovered.length} pages, but your plan can train{" "}
+                    {pageLimit?.approx ? "~" : ""}{remaining} (shared across all your agents).
+                  </span>
+                  <span style={{ fontWeight: 500 }}>
+                    We've pre-selected {selected.size}. Only the pages you keep selected get
+                    scraped — deselect any you don't need, then Build.
+                  </span>
+                </div>
+              )}
+              <DiscoveryList
+                discovered={discovered}
+                selected={selected}
+                toggle={toggleUrl}
+                selectAll={selectAll}
+                selectNone={selectNone}
+                selectNonJunk={selectNonJunk}
+                disabled={false}
+                remaining={remaining}
+                overCap={overCap}
+                approx={pageLimit?.approx}
+              />
+            </>
           )}
 
           {/* DISCOVERING — placeholder */}
