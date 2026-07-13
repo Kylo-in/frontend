@@ -104,6 +104,12 @@ export const deleteItem = async (catalogId, itemId) => {
   await kyloAPI.delete(`/catalog/${catalogId}/items/${itemId}/`);
 };
 
+// Bulk delete: pass { ids: [...] } for a selection, or { all: true } to clear
+// the whole catalog. One request instead of N.
+export const bulkDeleteItems = async (catalogId, { ids = null, all = false } = {}) => {
+  await kyloAPI.delete(`/catalog/${catalogId}/items/`, { data: all ? { all: true } : { ids } });
+};
+
 // Bulk upsert (CSV / AI import). rows: [{sku?, values: {fieldKey: value}}]
 // Returns {created, updated, skipped, errors, catalog} — catalog is the
 // fresh full payload (items + fields, since imports can grow choice options).

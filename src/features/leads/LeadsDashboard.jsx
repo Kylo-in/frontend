@@ -555,9 +555,19 @@ function LeadDrawer({ lead, onClose }) {
                       <SourcePill source={t.source || "widget"} />
                       <span className="lead-tp-at">{t.at ? ago(t.at) : ""}</span>
                     </div>
-                    {t.event === "catalog_view" && t.item && (
+                    {t.event === "catalog_view" && t.item ? (
                       <div className="lead-tp-note">Asked about “{t.item}”</div>
-                    )}
+                    ) : t.event === "catalog_browse" && (t.items || []).length ? (
+                      // One grouped row per browse turn — never a row per card.
+                      <div className="lead-tp-note">
+                        Browsed {t.items.filter(Boolean).slice(0, 3).join(", ")}
+                        {t.items.length > 3 ? ` +${t.items.length - 3} more` : ""}
+                      </div>
+                    ) : !t.event ? (
+                      // A capture touchpoint (no event) — label it so it isn't
+                      // mistaken for a duplicate of an "asked about" interest row.
+                      <div className="lead-tp-note">Shared contact details</div>
+                    ) : null}
                     <div className="lead-tp-bot">
                       {t.agent ? <AgentTag name={t.agent} /> : <span />}
                       {t.conversation_id && (
