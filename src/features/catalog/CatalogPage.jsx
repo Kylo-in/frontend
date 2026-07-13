@@ -1254,9 +1254,10 @@ function buildPreviewChat(tpl, fields, items) {
   };
 }
 
-function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete, onAdd }) {
+function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete, onAdd, onBulkDelete }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
 
   const byId = useMemo(() => Object.fromEntries(fields.map((f) => [f.id, f])), [fields]);
   const titleField = byId[slots.title] || fields.find((f) => f.type === "text");
@@ -1279,6 +1280,20 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
     const hay = Object.values(it.values).map((v) => JSON.stringify(v)).join(" ").toLowerCase();
     return hay.includes(q.toLowerCase());
   });
+
+  // Bulk selection (respects the current search/filter — "select all" picks
+  // every VISIBLE item, so it can clear the whole filtered set in one go even
+  // though rows are windowed below).
+  const allVisibleSelected = visible.length > 0 && visible.every((it) => selectedIds.has(it.id));
+  const toggleOne = (id) => setSelectedIds((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const toggleAllVisible = () =>
+    setSelectedIds(allVisibleSelected ? new Set() : new Set(visible.map((it) => it.id)));
+  // Drop selection when the item set changes (e.g. after a delete).
+  useEffect(() => { setSelectedIds(new Set()); }, [items.length]);
 
   // Windowed rendering — big imports (100+) shouldn't render every row.
   const PAGE_SIZE = 60;
@@ -1343,6 +1358,31 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
             { value: "hidden", label: "Hidden" },
           ]}
         />
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600, color: "var(--ink-600)", cursor: "pointer", userSelect: "none" }}>
+          <input
+            type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible}
+            aria-label="Select all items"
+            style={{ width: 15, height: 15, cursor: "pointer", accentColor: "var(--accent)" }}
+          />
+          Select all{(q || filter !== "all") ? " (filtered)" : ""}
+        </label>
+        {selectedIds.size > 0 && (
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: "auto" }}>
+            <span style={{ fontSize: 12.5, color: "var(--ink-500)" }}>{selectedIds.size} selected</span>
+            <button
+              type="button" onClick={() => onBulkDelete(Array.from(selectedIds))}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 9, border: "1px solid #FECACA", background: "#FEF2F2", color: "#B91C1C", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}
+            >
+              <Trash2 size={13} /> Delete {selectedIds.size}
+            </button>
+            <button
+              type="button" onClick={() => setSelectedIds(new Set())}
+              style={{ padding: "8px 11px", borderRadius: 9, border: "1px solid var(--hairline-2)", background: "var(--surface)", color: "var(--ink-600)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
+            >
+              Clear
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Item cards — everything wraps, nothing scrolls horizontally.
@@ -1356,11 +1396,18 @@ function ItemsTab({ tpl, fields, items, slots, onToggleActive, onEdit, onDelete,
           const detailFields = columns.filter((c) => c.id !== priceField?.id);
           return (
             <div key={it.id} style={{
-              border: "1px solid var(--hairline)", borderRadius: 13,
-              background: "var(--surface)", padding: "12px 16px",
+              border: selectedIds.has(it.id) ? "1px solid var(--accent)" : "1px solid var(--hairline)",
+              borderRadius: 13,
+              background: selectedIds.has(it.id) ? "var(--accent-50)" : "var(--surface)",
+              padding: "12px 16px",
             }}>
               {/* Line 1 — identity + price + controls */}
               <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                <input
+                  type="checkbox" checked={selectedIds.has(it.id)} onChange={() => toggleOne(it.id)}
+                  aria-label="Select item"
+                  style={{ width: 15, height: 15, cursor: "pointer", flexShrink: 0, accentColor: "var(--accent)" }}
+                />
                 <Thumb item={it} titleField={titleField} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{
@@ -2099,6 +2146,7 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
   const [tab, setTab] = useState("items");
   const [drawer, setDrawer] = useState(null);         // null | { item? }
   const [deleting, setDeleting] = useState(null);     // item
+  const [bulkDeleting, setBulkDeleting] = useState(null); // string[] of ids | null
   const [csvOpen, setCsvOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [fieldModal, setFieldModal] = useState(null); // null | {} | { field }
@@ -2212,6 +2260,21 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
     } catch (e) { apiError(e, "Couldn't delete the item."); }
   };
 
+  const bulkDeleteGo = async () => {
+    const ids = bulkDeleting || [];
+    if (!ids.length) { setBulkDeleting(null); return; }
+    try {
+      // One request; if the whole (unfiltered) catalog is selected, use the
+      // cheaper all=true path.
+      const all = ids.length === items.length;
+      await catalogApi.bulkDeleteItems(catalog.id, all ? { all: true } : { ids });
+      const gone = new Set(ids);
+      onLocal((c) => ({ ...c, items: c.items.filter((i) => !gone.has(i.id)) }));
+      setBulkDeleting(null);
+      toast.success(`${ids.length} item${ids.length === 1 ? "" : "s"} deleted.`);
+    } catch (e) { apiError(e, "Couldn't delete the items."); }
+  };
+
   return (
     // Full-height column: back link + header + tabs stay pinned, the active
     // tab's body (flex:1 below) owns whatever scrolling it needs.
@@ -2300,6 +2363,7 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
             }}
             onEdit={(item) => setDrawer({ item })}
             onDelete={(item) => setDeleting(item)}
+            onBulkDelete={(ids) => setBulkDeleting(ids)}
             onAdd={() => setDrawer({})}
           />
         )}
@@ -2338,6 +2402,13 @@ function CatalogDetail({ catalog, onReplace, onLocal, onBack }) {
           name={deleting.values[slots.title] || "This item"}
           onCancel={() => setDeleting(null)}
           onConfirm={deleteItemGo}
+        />
+      )}
+      {bulkDeleting && bulkDeleting.length > 0 && (
+        <DeleteItemModal
+          name={`${bulkDeleting.length} selected item${bulkDeleting.length === 1 ? "" : "s"}`}
+          onCancel={() => setBulkDeleting(null)}
+          onConfirm={bulkDeleteGo}
         />
       )}
       {csvOpen && (
