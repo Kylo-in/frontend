@@ -35,6 +35,7 @@ const Library       = lazy(() => import("./features/library/LibraryPage"));
 const Integrations  = lazy(() => import("./features/integrations/IntegrationsPage"));
 const Sources       = lazy(() => import("./features/sources/SourcesPage"));
 const AcceptInvite  = lazy(() => import("./features/invite/AcceptInvitePage"));
+const Impersonate   = lazy(() => import("./features/auth/impersonate/ImpersonatePage"));
 // ── Lazy-loaded chatbot wizard steps ──────────────────────────
 const Step1Identity    = lazy(() => import("./features/chatbots/create/step1/Step1Identity"));
 const Step2Website     = lazy(() => import("./features/chatbots/create/step2/Step2Website"));
@@ -132,6 +133,12 @@ export default function App() {
                     tokenised link works whether the visitor is signed in
                     (accept inline) or not (route to login/signup). */}
                 <Route path="/invite" element={<AcceptInvite />} />
+
+                {/* ── Admin impersonation ──
+                    Standalone, OUTSIDE the guards: exchanges the one-time
+                    token from the Django admin "Open in app" link for a
+                    session as that user, replacing any current session. */}
+                <Route path="/impersonate" element={<Impersonate />} />
 
                 {/* ── Public ── */}
                 <Route element={<PublicRoute />}>
